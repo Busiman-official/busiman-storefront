@@ -1,11 +1,9 @@
-import Image from "next/image";
-import Link from "next/link";
-import { AddToCartButton } from "@/components/AddToCartButton";
+import { loadMoreCatalog } from "@/actions/load-more";
 import { CartBadge } from "@/components/CartBadge";
+import { InfiniteLoader } from "@/components/InfiniteLoader";
 import { EditableText } from "@/components/admin/EditableText";
-import { CatalogFilterBar, StoreFooter, ProductPriceLine, type TemplateProps } from "./shared";
-
-const BADGE_LABELS: Record<string, string> = { new: "New", bestseller: "Bestseller", sale: "Sale" };
+import { MinimalRow } from "./cards";
+import { CatalogFilterBar, StoreFooter, type TemplateProps } from "./shared";
 
 /** Minimal — a dense, text-forward row list with small thumbnails. No hero, no large photography;
  * built for a catalog-heavy store (hardware, wholesale, grocery) where a shopper is scanning many
@@ -52,42 +50,18 @@ export function MinimalTemplate({ companyCode, site, catalog, categories, active
         ) : (
           <ul className="divide-y divide-sf-line border-y border-sf-line">
             {catalog.items.map((item) => (
-              <li className="flex items-center gap-3 py-3" key={item.slug}>
-                <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-sf-bg">
-                  {item.image ? <Image alt={item.name} className="object-cover" fill sizes="48px" src={item.image} /> : null}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 truncate text-sm text-sf-ink">
-                    {item.name}
-                    {item.badge ? (
-                      <span className="shrink-0 rounded bg-sf-bg px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-sf-ink-soft">
-                        {BADGE_LABELS[item.badge]}
-                      </span>
-                    ) : null}
-                  </p>
-                  <ProductPriceLine accent={accent} currency={siteDetails.currency} item={item} />
-                  {!item.inStock ? <p className="text-[11px] text-sf-ink-soft">{item.notAvailableOnline ? "Not available online" : "Out of stock"}</p> : null}
-                </div>
-                {item.price != null ? (
-                  <div className="w-24 shrink-0">
-                    <AddToCartButton accent={accent} companyCode={companyCode} product={item} />
-                  </div>
-                ) : null}
-              </li>
+              <MinimalRow accent={accent} companyCode={companyCode} currency={siteDetails.currency} item={item} key={item.slug} />
             ))}
+            {catalog.hasMore ? (
+              <InfiniteLoader
+                action={loadMoreCatalog.bind(null, { companyCode, template: "minimal", category: activeCategory, sort: activeSort })}
+                as="li"
+                fallbackHref={`/s/${companyCode}?${nextPageParams.toString()}`}
+                startPage={catalog.page}
+              />
+            ) : null}
           </ul>
         )}
-
-        {catalog.hasMore ? (
-          <div className="pt-2 text-center">
-            <Link
-              className="inline-block rounded-full border border-sf-line px-5 py-2 text-sm font-medium text-sf-ink"
-              href={`/s/${companyCode}?${nextPageParams.toString()}`}
-            >
-              Load more
-            </Link>
-          </div>
-        ) : null}
       </main>
 
       <StoreFooter companyCode={companyCode} site={site} />

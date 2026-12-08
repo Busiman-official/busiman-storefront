@@ -1,10 +1,11 @@
 import Image from "next/image";
-import Link from "next/link";
-import { AddToCartButton } from "@/components/AddToCartButton";
+import { loadMoreCatalog } from "@/actions/load-more";
 import { CategoryRail } from "@/components/CategoryRail";
+import { InfiniteLoader } from "@/components/InfiniteLoader";
 import { EditableText } from "@/components/admin/EditableText";
 import { HeroCarousel } from "./HeroCarousel";
-import { NavbarFromSite, StoreFooter, WhatsAppFloatButton, formatPrice, ProductBadgeRibbon, ProductPriceLine, type TemplateProps } from "./shared";
+import { ClassicCard } from "./cards";
+import { NavbarFromSite, StoreFooter, WhatsAppFloatButton, formatPrice, type TemplateProps } from "./shared";
 
 function TruckIcon() {
   return (
@@ -198,71 +199,17 @@ export function ClassicTemplate({ companyCode, site, catalog, categories, active
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4" id="section-products">
             {catalog.items.map((item) => (
-              <div
-                className="group cursor-pointer space-y-2 rounded-2xl border border-sf-line bg-sf-surface p-2 shadow-sm transition-shadow hover:shadow-md"
-                key={item.slug}
-              >
-                <Link className="block" href={`/s/${companyCode}/products/${item.slug}`}>
-                  <div className="relative aspect-square overflow-hidden rounded-xl bg-sf-bg">
-                    {item.image ? (
-                      <Image
-                        alt={item.name}
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
-                        fill
-                        sizes="(max-width: 640px) 50vw, 25vw"
-                        src={item.image}
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-xs text-sf-ink-soft">No image</div>
-                    )}
-                    {item.category ? (
-                      <span className="absolute left-2 top-2 rounded-full bg-sf-surface/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sf-ink-soft">
-                        {item.category}
-                      </span>
-                    ) : null}
-                    {item.badge ? <ProductBadgeRibbon badge={item.badge} /> : null}
-                    {!item.inStock ? (
-                      <span className="absolute right-2 top-2 rounded-full bg-sf-surface/90 px-2 py-0.5 text-[11px] font-medium text-sf-ink-soft">
-                        {item.notAvailableOnline ? "Not available online" : "Out of stock"}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-2 min-h-10 space-y-0.5 px-1">
-                    <p className="line-clamp-2 text-sm font-medium text-sf-ink">{item.name}</p>
-                    {item.price != null ? (
-                      <ProductPriceLine accent={accent} currency={siteDetails.currency} item={item} size="base" />
-                    ) : (
-                      <p className="text-xs text-sf-ink-soft">Price on request</p>
-                    )}
-                  </div>
-                </Link>
-                <div className="px-1 pb-1">
-                  {item.price != null ? (
-                    <AddToCartButton accent={accent} companyCode={companyCode} product={item} />
-                  ) : (
-                    <Link
-                      className="block cursor-pointer rounded-full border border-sf-line py-2 text-center text-xs font-semibold text-sf-ink transition-colors hover:border-sf-ink-soft"
-                      href={`/s/${companyCode}/products/${item.slug}`}
-                    >
-                      View details
-                    </Link>
-                  )}
-                </div>
-              </div>
+              <ClassicCard accent={accent} companyCode={companyCode} currency={siteDetails.currency} item={item} key={item.slug} />
             ))}
+            {catalog.hasMore ? (
+              <InfiniteLoader
+                action={loadMoreCatalog.bind(null, { companyCode, template: "classic", category: activeCategory, sort: activeSort })}
+                fallbackHref={`/s/${companyCode}?${nextPageParams.toString()}`}
+                startPage={catalog.page}
+              />
+            ) : null}
           </div>
         )}
-
-        {catalog.hasMore ? (
-          <div className="pt-2 text-center">
-            <Link
-              className="inline-block cursor-pointer rounded-full border border-sf-line px-5 py-2 text-sm font-medium text-sf-ink transition-colors hover:border-sf-ink-soft"
-              href={`/s/${companyCode}?${nextPageParams.toString()}`}
-            >
-              Load more
-            </Link>
-          </div>
-        ) : null}
       </main>
 
       <StoreFooter companyCode={companyCode} site={site} />

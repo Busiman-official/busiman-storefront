@@ -1,8 +1,9 @@
-import Image from "next/image";
 import Link from "next/link";
-import { AddToCartButton } from "@/components/AddToCartButton";
+import { loadMoreSearch } from "@/actions/load-more";
+import { InfiniteLoader } from "@/components/InfiniteLoader";
 import { SearchFilterSidebar } from "@/components/SearchFilterSidebar";
-import { NavbarFromSite, StoreFooter, ProductBadgeRibbon, ProductPriceLine, formatPrice } from "@/components/templates/shared";
+import { SearchCard } from "@/components/templates/cards";
+import { NavbarFromSite, StoreFooter, formatPrice } from "@/components/templates/shared";
 import type { CatalogSort, StorefrontSearchResult, StorefrontSite } from "@/lib/api";
 
 export function SearchPageBody({
@@ -148,42 +149,17 @@ export function SearchPageBody({
             ) : (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                 {results.items.map((item) => (
-                  <div className="space-y-2" key={item.slug}>
-                    <Link className="block" href={`${homeHref}/products/${item.slug}`}>
-                      <div className="relative aspect-square overflow-hidden rounded-lg border border-sf-line bg-sf-surface">
-                        {item.image ? (
-                          <Image alt={item.name} className="object-cover" fill sizes="(max-width: 640px) 50vw, 33vw" src={item.image} />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-xs text-sf-ink-soft">No image</div>
-                        )}
-                        {item.badge ? <ProductBadgeRibbon badge={item.badge} /> : null}
-                        {!item.inStock ? (
-                          <span className="absolute right-2 top-2 rounded-full bg-sf-surface/90 px-2 py-0.5 text-[11px] font-medium text-sf-ink-soft">
-                            {item.notAvailableOnline ? "Not available online" : "Out of stock"}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="mt-2 space-y-0.5">
-                        <p className="text-sm font-medium text-sf-ink">{item.name}</p>
-                        <ProductPriceLine accent={accent} currency={siteDetails.currency} item={item} />
-                      </div>
-                    </Link>
-                    {item.price != null ? <AddToCartButton accent={accent} companyCode={companyCode} product={item} /> : null}
-                  </div>
+                  <SearchCard accent={accent} companyCode={companyCode} currency={siteDetails.currency} homeHref={homeHref} item={item} key={item.slug} />
                 ))}
+                {results.hasMore ? (
+                  <InfiniteLoader
+                    action={loadMoreSearch.bind(null, { companyCode, q, homeHref, category, sort, inStockOnly, minPrice, maxPrice })}
+                    fallbackHref={hrefWithPage(page + 1)}
+                    startPage={page}
+                  />
+                ) : null}
               </div>
             )}
-
-            {results.hasMore ? (
-              <div className="pt-2 text-center">
-                <Link
-                  className="inline-block cursor-pointer rounded-full border border-sf-line px-5 py-2 text-sm font-medium text-sf-ink transition-colors hover:border-sf-ink-soft"
-                  href={hrefWithPage(page + 1)}
-                >
-                  Load more
-                </Link>
-              </div>
-            ) : null}
           </div>
         </div>
       </main>

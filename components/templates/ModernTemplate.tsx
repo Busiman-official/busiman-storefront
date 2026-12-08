@@ -1,8 +1,10 @@
 import Image from "next/image";
-import Link from "next/link";
 import { AddToCartButton } from "@/components/AddToCartButton";
+import { loadMoreCatalog } from "@/actions/load-more";
 import { CartBadge } from "@/components/CartBadge";
+import { InfiniteLoader } from "@/components/InfiniteLoader";
 import { EditableImageUrl, EditableText } from "@/components/admin/EditableText";
+import { ModernCard } from "./cards";
 import { CatalogFilterBar, LogoBadge, StoreFooter, WhatsAppFloatButton, ProductBadgeRibbon, ProductPriceLine, type TemplateProps } from "./shared";
 
 /** Modern — a hero-led layout for a single-brand or boutique store, where the store's own identity
@@ -85,39 +87,18 @@ export function ModernTemplate({ companyCode, site, catalog, categories, activeC
               </div>
             ) : null}
 
-            {rest.length > 0 ? (
+            {rest.length > 0 || catalog.hasMore ? (
               <div className="grid grid-cols-2 gap-5 sm:grid-cols-3">
                 {rest.map((item) => (
-                  <div className="space-y-2" key={item.slug}>
-                    <div className="relative aspect-square overflow-hidden rounded-xl border border-sf-line bg-sf-surface">
-                      {item.image ? (
-                        <Image alt={item.name} className="object-cover" fill sizes="(max-width: 640px) 50vw, 33vw" src={item.image} />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-xs text-sf-ink-soft">No image</div>
-                      )}
-                      {item.badge ? <ProductBadgeRibbon badge={item.badge} /> : null}
-                      {!item.inStock ? (
-                        <span className="absolute left-2 top-2 rounded-full bg-sf-bg/90 px-2 py-0.5 text-[11px] font-medium text-sf-ink-soft">
-                          {item.notAvailableOnline ? "Not available online" : "Out of stock"}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="text-sm font-medium text-sf-ink">{item.name}</p>
-                    <ProductPriceLine accent={accent} currency={siteDetails.currency} item={item} />
-                    {item.price != null ? <AddToCartButton accent={accent} companyCode={companyCode} product={item} /> : null}
-                  </div>
+                  <ModernCard accent={accent} companyCode={companyCode} currency={siteDetails.currency} item={item} key={item.slug} />
                 ))}
-              </div>
-            ) : null}
-
-            {catalog.hasMore ? (
-              <div className="pt-2 text-center">
-                <Link
-                  className="inline-block rounded-full border border-sf-line px-5 py-2 text-sm font-medium text-sf-ink"
-                  href={`/s/${companyCode}?${nextPageParams.toString()}`}
-                >
-                  Load more
-                </Link>
+                {catalog.hasMore ? (
+                  <InfiniteLoader
+                    action={loadMoreCatalog.bind(null, { companyCode, template: "modern", category: activeCategory, sort: activeSort })}
+                    fallbackHref={`/s/${companyCode}?${nextPageParams.toString()}`}
+                    startPage={catalog.page}
+                  />
+                ) : null}
               </div>
             ) : null}
           </>
