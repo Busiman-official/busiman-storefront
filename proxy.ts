@@ -24,7 +24,13 @@ export async function proxy(req: NextRequest) {
   if (isPayHost(req.headers.get("host") || "")) {
     const url = req.nextUrl.clone();
     url.pathname = `/pay${req.nextUrl.pathname === "/" ? "" : req.nextUrl.pathname}`;
-    return NextResponse.rewrite(url);
+    const res = NextResponse.rewrite(url);
+    // next.config headers match the path before this rewrite, so they never see /pay. Set them here:
+    // never framed by another site, and the payment token in the address must not leak via Referer.
+    res.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    res.headers.set("X-Frame-Options", "DENY");
+    res.headers.set("Referrer-Policy", "no-referrer");
+    return res;
   }
 
   const companyCode = await resolveCompanyCodeFromHost(req.headers.get("host") || "", req.nextUrl.searchParams);
