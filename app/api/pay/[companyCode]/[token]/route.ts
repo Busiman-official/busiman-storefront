@@ -12,9 +12,16 @@ function apiBase(): string {
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ companyCode: string; token: string }> }) {
   const { companyCode, token } = await params;
-  const res = await fetch(`${apiBase()}/api/v1/storefront/${encodeURIComponent(companyCode)}/pay/${encodeURIComponent(token)}`, {
-    cache: "no-store",
-  });
-  const json = await res.json().catch(() => ({ success: false, error: "Could not load this payment" }));
-  return NextResponse.json(json, { status: res.status, headers: { "Cache-Control": "no-store" } });
+  try {
+    const res = await fetch(`${apiBase()}/api/v1/storefront/${encodeURIComponent(companyCode)}/pay/${encodeURIComponent(token)}`, {
+      cache: "no-store",
+    });
+    const json = await res.json().catch(() => ({ success: false, error: "Could not load this payment" }));
+    return NextResponse.json(json, { status: res.status, headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json(
+      { success: false, error: "Could not reach payments. Try again." },
+      { status: 502, headers: { "Cache-Control": "no-store" } }
+    );
+  }
 }

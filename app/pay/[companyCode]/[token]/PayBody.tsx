@@ -20,6 +20,7 @@ type ClientConfig =
 export type PayState =
   | { state: "ready"; storeName: string; accent: string; amount: number; currency: string; clientConfig: ClientConfig; cancelUrl: string }
   | { state: "paid"; storeName: string; accent: string; redirectUrl: string }
+  | { state: "confirming"; storeName: string; accent: string; cancelUrl: string }
   | { state: "closed"; storeName: string; accent: string; cancelUrl: string }
   | { state: "expired"; storeName: string; accent: string; cancelUrl: string };
 
@@ -36,11 +37,13 @@ type RazorpayCtor = new (options: {
   modal?: { ondismiss?: () => void };
 }) => RazorpayInstance;
 
-function money(amountMinor: number, currency: string): string {
+/** The page's `amount` comes from the server in major units (rupees, e.g. 499), not paise. Only the
+ * Razorpay window's own `clientConfig.amount` is in paise. */
+function money(amount: number, currency: string): string {
   try {
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(amountMinor / 100);
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(amount);
   } catch {
-    return `${(amountMinor / 100).toFixed(2)} ${currency}`;
+    return `${amount.toFixed(2)} ${currency}`;
   }
 }
 
@@ -51,13 +54,16 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [scriptReady, setScriptReady] = useState(false);
+  const [scriptError, setScriptError] = useState(false);
+  const [scriptAttempt, setScriptAttempt] = useState(0);
   const opened = useRef(false);
+  const windowOpen = useRef(false);
   const finished = useRef(false);
 
   const goTo = useCallback((url: string) => {
     if (finished.current) return;
     finished.current = true;
-    window.location.assign(url);
+    window.location.replace(url);
   }, []);
 
   const confirm = useCallback(
@@ -75,7 +81,15 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
           goTo(json.data.redirectUrl as string);
           return;
         }
-        setMessage(json?.error || "We could not confirm your payment yet. If money was deducted, it will be matched to your order automatically.");
+        const errText = typeof json?.error === "string" ? json.error : "";
+        if (res.status === 409 || errText.includes("already been processed")) {
+          // The server is already finishing this payment (usually from Razorpay's own notice).
+          setState((s) =>
+            s.state === "ready" ? { state: "confirming", storeName: s.storeName, accent: s.accent, cancelUrl: s.cancelUrl } : s
+          );
+          return;
+        }
+        setMessage(errText || "We could not confirm your payment yet. If money was deducted, it will be matched to your order automatically.");
       } catch {
         setMessage("Network error. Please check your connection. If money was deducted, it will be matched to your order automatically.");
       } finally {
@@ -86,7 +100,7 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
   );
 
   const openModal = useCallback(() => {
-    if (state.state !== "ready") return;
+    if (state.state !== "ready" || windowOpen.current) return;
     const cfg = state.clientConfig;
     if ("mock" in cfg) {
       void confirm();
@@ -98,6 +112,7 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
       return;
     }
     setMessage(null);
+    windowOpen.current = true;
     const rzp = new Razorpay({
       key: cfg.keyId,
       order_id: cfg.orderId,
@@ -106,12 +121,28 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
       name: state.storeName,
       prefill: cfg.prefill,
       theme: { color: state.accent },
-      handler: (response) => void confirm(response),
-      modal: { ondismiss: () => setMessage("Payment was not completed. You can try again.") },
+      handler: (response) => {
+        windowOpen.current = false;
+        void confirm(response);
+      },
+      modal: {
+        ondismiss: () => {
+          windowOpen.current = false;
+          setMessage("Payment was not completed. You can try again.");
+        },
+      },
     });
-    rzp.on("payment.failed", () => setMessage("Your payment did not go through. You can try again."));
+    rzp.on("payment.failed", () => {
+      windowOpen.current = false;
+      setMessage("Your payment did not go through. You can try again.");
+    });
     rzp.open();
   }, [state, confirm]);
+
+  const retryScript = useCallback(() => {
+    setScriptError(false);
+    setScriptAttempt((n) => n + 1);
+  }, []);
 
   // Open once automatically as soon as the payment script is ready.
   useEffect(() => {
@@ -128,7 +159,8 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
   // A UPI app can finish the payment while this page was in the background and the browser never
   // delivers the result. Keep asking the server; the webhook confirms it, and we move on when it does.
   useEffect(() => {
-    if (state.state !== "ready") return;
+    if (state.state !== "ready" && state.state !== "confirming") return;
+    const waitingOn = state.state;
     const startedAt = Date.now();
     const id = window.setInterval(async () => {
       // The payment link only lives for 30 minutes; stop asking after that.
@@ -139,7 +171,8 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
       try {
         const res = await fetch(`/api/pay/${encodeURIComponent(companyCode)}/${encodeURIComponent(token)}`, { cache: "no-store" });
         const json = await res.json().catch(() => null);
-        if (res.ok && json?.success && json.data?.state === "paid") {
+        const next = json?.data?.state;
+        if (res.ok && json?.success && (next === "paid" || (waitingOn === "confirming" && (next === "closed" || next === "expired")))) {
           setState(json.data as PayState);
         }
       } catch {
@@ -152,7 +185,23 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
   if (state.state === "paid") {
     return (
       <main className="mx-auto w-full max-w-md px-4 py-16 text-center">
-        <p className="text-sm text-slate-600">Payment received. Taking you back to {state.storeName}…</p>
+        <p className="text-sm text-slate-600" role="status">
+          Payment received. Taking you back to {state.storeName}…
+        </p>
+      </main>
+    );
+  }
+
+  if (state.state === "confirming") {
+    return (
+      <main className="mx-auto w-full max-w-md space-y-4 px-4 py-16 text-center">
+        <p className="text-sm text-slate-600" role="status">
+          Confirming your payment…
+        </p>
+        <p className="text-xs text-slate-500">Please keep this page open. We will take you back to {state.storeName} when it is done.</p>
+        <a className="inline-block text-sm text-slate-600 underline" href={state.cancelUrl}>
+          Back to {state.storeName}
+        </a>
       </main>
     );
   }
@@ -174,8 +223,19 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
   return (
     <main className="mx-auto w-full max-w-md space-y-5 px-4 py-12">
       {"mock" in state.clientConfig ? null : (
-        <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" onReady={() => setScriptReady(true)} />
+        <Script
+          key={scriptAttempt}
+          id={`razorpay-checkout-${scriptAttempt}`}
+          src={`https://checkout.razorpay.com/v1/checkout.js${scriptAttempt > 0 ? `?retry=${scriptAttempt}` : ""}`}
+          strategy="afterInteractive"
+          onReady={() => {
+            setScriptError(false);
+            setScriptReady(true);
+          }}
+          onError={() => setScriptError(true)}
+        />
       )}
+      <h1 className="sr-only">Pay {state.storeName}</h1>
       <div className="rounded-lg border border-slate-200 bg-white p-5 text-center">
         <p className="text-sm text-slate-600">Paying {state.storeName}</p>
         <p className="mt-1 text-3xl font-semibold">{money(state.amount, state.currency)}</p>
@@ -183,6 +243,11 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
           <p className="mt-2 text-xs text-slate-500">Order for {state.clientConfig.prefill.name}</p>
         )}
       </div>
+      {scriptError && !scriptReady ? (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">
+          Payment could not load. Check your connection and try again.
+        </p>
+      ) : null}
       {message ? (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">
           {message}
@@ -190,12 +255,12 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
       ) : null}
       <button
         className="w-full rounded-md px-4 py-3 text-sm font-medium text-white disabled:opacity-60"
-        disabled={busy || (!scriptReady && !("mock" in state.clientConfig))}
-        onClick={openModal}
+        disabled={busy || (!scriptReady && !scriptError && !("mock" in state.clientConfig))}
+        onClick={scriptError && !scriptReady ? retryScript : openModal}
         style={{ backgroundColor: state.accent }}
         type="button"
       >
-        {busy ? "Confirming payment…" : `Pay ${money(state.amount, state.currency)}`}
+        {busy ? "Confirming payment…" : scriptError && !scriptReady ? "Retry" : `Pay ${money(state.amount, state.currency)}`}
       </button>
       <p className="text-center text-sm">
         <a className="text-slate-600 underline" href={state.cancelUrl}>

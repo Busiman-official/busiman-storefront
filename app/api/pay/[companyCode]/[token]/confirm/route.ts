@@ -15,10 +15,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ com
   for (const key of ["razorpay_payment_id", "razorpay_order_id", "razorpay_signature"]) {
     if (typeof incoming[key] === "string") body[key] = incoming[key] as string;
   }
-  const res = await fetch(
-    `${apiBase()}/api/v1/storefront/${encodeURIComponent(companyCode)}/pay/${encodeURIComponent(token)}/confirm`,
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" }
-  );
-  const json = await res.json().catch(() => ({ success: false, error: "Payment could not be completed" }));
-  return NextResponse.json(json, { status: res.status, headers: { "Cache-Control": "no-store" } });
+  try {
+    const res = await fetch(
+      `${apiBase()}/api/v1/storefront/${encodeURIComponent(companyCode)}/pay/${encodeURIComponent(token)}/confirm`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" }
+    );
+    const json = await res.json().catch(() => ({ success: false, error: "Payment could not be completed" }));
+    return NextResponse.json(json, { status: res.status, headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json(
+      { success: false, error: "Could not reach payments. Try again." },
+      { status: 502, headers: { "Cache-Control": "no-store" } }
+    );
+  }
 }

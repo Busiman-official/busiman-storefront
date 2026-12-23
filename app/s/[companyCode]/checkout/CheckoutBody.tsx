@@ -106,6 +106,16 @@ export function CheckoutBody({
 
   const minDeliveryDate = useMemo(() => todayYmd(), []);
 
+  // Back button from the payment page can restore this page from the browser's cache while it still
+  // says "Please wait". Put the form back so the shopper can continue.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setStage((s) => (s.kind === "processing" ? { kind: "form" } : s));
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
   // Live delivery-charge preview — fires as soon as a valid 6-digit pincode is typed, debounced so
   // it doesn't fire on every keystroke. Read-only lookup, no checkout record created.
   useEffect(() => {
