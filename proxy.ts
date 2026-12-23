@@ -12,12 +12,20 @@
  * mistake (see lib/api.ts's own header comment for the real bug it caused) — not repeating it here.
  */
 import { NextRequest, NextResponse } from "next/server";
-import { resolveCompanyCodeFromHost } from "./lib/resolveTenant";
+import { isPayHost, resolveCompanyCodeFromHost } from "./lib/resolveTenant";
 
 export async function proxy(req: NextRequest) {
   // Next.js's own top-level /api/* route handlers (storefront's checkout, admin login, etc.) are
   // not tenant pages — they must never get a `/s/{companyCode}` prefix, or they 404.
   if (req.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
+
+  // The central payment host (pay.busiman.org) is not a store: every path is served from app/pay.
+  // `/` is the about page, `/terms` etc. are the info pages, `/{companyCode}/{token}` is a payment.
+  if (isPayHost(req.headers.get("host") || "")) {
+    const url = req.nextUrl.clone();
+    url.pathname = `/pay${req.nextUrl.pathname === "/" ? "" : req.nextUrl.pathname}`;
+    return NextResponse.rewrite(url);
+  }
 
   const companyCode = await resolveCompanyCodeFromHost(req.headers.get("host") || "", req.nextUrl.searchParams);
   if (!companyCode) return NextResponse.next();

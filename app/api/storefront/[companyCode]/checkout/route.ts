@@ -13,7 +13,19 @@ function apiBase(): string {
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ companyCode: string }> }) {
   const { companyCode } = await params;
-  const body = await req.text();
+  // Which store address the shopper is on, taken here on the server from the request's own host (never
+  // from the browser's body). The API only uses it, after checking it belongs to this store, to send the
+  // shopper back from the central payment page.
+  let body = await req.text();
+  try {
+    const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "").split(",")[0].trim();
+    const parsed = JSON.parse(body) as Record<string, unknown>;
+    delete parsed.returnOrigin;
+    if (host) parsed.returnOrigin = `https://${host}`;
+    body = JSON.stringify(parsed);
+  } catch {
+    // Not JSON: forward untouched and let the API reject it.
+  }
   const res = await fetch(`${apiBase()}/api/v1/storefront/${encodeURIComponent(companyCode)}/checkout`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

@@ -9,8 +9,15 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function CheckoutPage({ params }: { params: Promise<{ companyCode: string }> }) {
+export default async function CheckoutPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ companyCode: string }>;
+  searchParams: Promise<{ payment?: string }>;
+}) {
   const { companyCode } = await params;
+  const { payment } = await searchParams;
   const site = await fetchSiteConfig(companyCode);
   if (!site) notFound();
 
@@ -26,6 +33,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ compa
         currency={site.siteDetails.currency}
         requiresPincode={site.siteDetails.deliveryMode === "banded"}
         storeName={site.siteDetails.storeName}
+        paymentCancelled={payment === "cancelled"}
       />
     </>
   );

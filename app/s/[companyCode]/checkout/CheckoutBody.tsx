@@ -75,7 +75,9 @@ export function CheckoutBody({
   codExtraFee,
   requiresPincode,
   storeName,
+  paymentCancelled,
 }: {
+  paymentCancelled?: boolean;
   companyCode: string;
   accent: string;
   currency: string;
@@ -95,7 +97,9 @@ export function CheckoutBody({
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("online");
-  const [stage, setStage] = useState<Stage>({ kind: "form" });
+  const [stage, setStage] = useState<Stage>(
+    paymentCancelled ? { kind: "error", message: "Payment was not completed. You can try again." } : { kind: "form" }
+  );
 
   const [deliveryEstimate, setDeliveryEstimate] = useState<number | null>(null);
   const [estimatingDelivery, setEstimatingDelivery] = useState(false);
@@ -244,11 +248,18 @@ export function CheckoutBody({
       // Online payment — open the gateway immediately. No separate "awaiting payment" screen: one
       // click on "Continue to payment" goes straight to the gateway (Razorpay opens as a window over
       // this same page, never a page navigation).
-      const { checkoutId, orderStatusToken, clientConfig } = json.data as {
+      const { checkoutId, orderStatusToken, clientConfig, payUrl } = json.data as {
         checkoutId: string;
         orderStatusToken: string;
         clientConfig: ClientConfig;
+        payUrl?: string;
       };
+      // When the platform has a central payment page, the shopper pays there and comes back to their
+      // order page. The cart stays until they return paid, so a cancelled payment loses nothing.
+      if (payUrl) {
+        window.location.assign(payUrl);
+        return;
+      }
       if ("mock" in clientConfig) {
         await finalizeCheckout(checkoutId, orderStatusToken);
       } else {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { fetchOrderStatus, fetchSiteConfig } from "@/lib/api";
+import { ClearCartOnPaid } from "./ClearCartOnPaid";
 import { OrderStatusBody } from "./OrderStatusBody";
 
 export const metadata: Metadata = {
@@ -10,12 +11,20 @@ export const metadata: Metadata = {
 
 export default async function OrderStatusPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ companyCode: string; token: string }>;
+  searchParams: Promise<{ paid?: string }>;
 }) {
   const { companyCode, token } = await params;
+  const { paid } = await searchParams;
   const [site, order] = await Promise.all([fetchSiteConfig(companyCode), fetchOrderStatus(companyCode, token)]);
   if (!site || !order) notFound();
 
-  return <OrderStatusBody companyCode={companyCode} order={order} site={site} />;
+  return (
+    <>
+      <ClearCartOnPaid paid={paid === "1"} />
+      <OrderStatusBody companyCode={companyCode} order={order} site={site} />
+    </>
+  );
 }

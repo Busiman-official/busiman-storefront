@@ -2,6 +2,20 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  async headers() {
+    // The payment page opens a payment window on its own. It must never be framed by another site,
+    // and its address carries the one-time payment token, so it must not leak through Referer.
+    return [
+      {
+        source: "/pay/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
+  },
   images: {
     // Tenant-uploaded images are now all stored in S3 and served as presigned URLs. The Cloudinary
     // host below is LEGACY only: older item images saved before the S3 move may still hold

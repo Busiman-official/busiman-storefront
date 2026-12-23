@@ -5,6 +5,16 @@
  */
 const ROOT_DOMAIN = (process.env.ROOT_DOMAIN || "busiman.org").toLowerCase();
 
+/** The one host registered with Razorpay where every store's checkout opens (see app/pay). */
+const PAY_HOST = (process.env.PAY_HOST || `pay.${ROOT_DOMAIN}`).toLowerCase();
+
+/** Subdomains of the root domain that belong to Busiman itself and must never be read as a store. */
+const RESERVED_SUBDOMAINS = new Set(["www", "pay", "api", "pbx"]);
+
+export function isPayHost(rawHost: string): boolean {
+  return rawHost.split(":")[0].toLowerCase() === PAY_HOST;
+}
+
 function apiBase(): string {
   const base = process.env.SERVICE_API_BASE_URL?.trim().replace(/\/+$/, "");
   if (!base) throw new Error("SERVICE_API_BASE_URL is not configured");
@@ -31,7 +41,7 @@ export async function resolveCompanyCodeFromHost(rawHost: string, searchParams?:
 
   if (host.endsWith(`.${ROOT_DOMAIN}`)) {
     const sub = host.slice(0, -(`.${ROOT_DOMAIN}`.length));
-    return sub && sub !== "www" ? sub : null;
+    return sub && !RESERVED_SUBDOMAINS.has(sub) ? sub : null;
   }
 
   if (host === "localhost" || host.endsWith(".localhost") || host.startsWith("127.0.0.1")) {
