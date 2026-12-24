@@ -64,6 +64,8 @@ export interface StorefrontSite {
   companyCode: string;
   templateId: StorefrontTemplateId;
   siteDetails: StorefrontSiteDetails;
+  /** False until the store can take online payments. Missing (older server) means true. */
+  onlinePaymentsAvailable?: boolean;
   policies?: StorefrontPolicies;
   policyDefaults?: Required<StorefrontPolicies>;
 }

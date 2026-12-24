@@ -15,7 +15,18 @@ type ClientConfig =
       amount: number;
       currency: string;
       prefill?: { name?: string; contact?: string; email?: string };
+    }
+  | { provider: "cashfree"; mode: "sandbox" | "production"; paymentSessionId: string; orderId: string };
+
+type CashfreeResult = { error?: { message?: string }; paymentDetails?: unknown; redirect?: boolean } | undefined;
+
+declare global {
+  interface Window {
+    Cashfree?: (options: { mode: "sandbox" | "production" }) => {
+      checkout: (options: { paymentSessionId: string; redirectTarget: "_modal" }) => Promise<CashfreeResult>;
     };
+  }
+}
 
 export type PayState =
   | { state: "ready"; storeName: string; accent: string; amount: number; currency: string; clientConfig: ClientConfig; cancelUrl: string }
@@ -104,6 +115,33 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
     const cfg = state.clientConfig;
     if ("mock" in cfg) {
       void confirm();
+      return;
+    }
+    if (cfg.provider === "cashfree") {
+      const Cashfree = window.Cashfree;
+      if (!Cashfree) {
+        setMessage("Payment could not load. Please refresh and try again.");
+        return;
+      }
+      setMessage(null);
+      windowOpen.current = true;
+      void (async () => {
+        try {
+          const result = await Cashfree({ mode: cfg.mode }).checkout({
+            paymentSessionId: cfg.paymentSessionId,
+            redirectTarget: "_modal",
+          });
+          windowOpen.current = false;
+          if (result?.error) {
+            setMessage("Payment was not completed. You can try again.");
+            return;
+          }
+          void confirm();
+        } catch {
+          windowOpen.current = false;
+          setMessage("Your payment did not go through. You can try again.");
+        }
+      })();
       return;
     }
     const Razorpay = (window as unknown as { Razorpay?: RazorpayCtor }).Razorpay;
@@ -225,8 +263,12 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
       {"mock" in state.clientConfig ? null : (
         <Script
           key={scriptAttempt}
-          id={`razorpay-checkout-${scriptAttempt}`}
-          src={`https://checkout.razorpay.com/v1/checkout.js${scriptAttempt > 0 ? `?retry=${scriptAttempt}` : ""}`}
+          id={`${state.clientConfig.provider}-checkout-${scriptAttempt}`}
+          src={
+            state.clientConfig.provider === "cashfree"
+              ? `https://sdk.cashfree.com/js/v3/cashfree.js${scriptAttempt > 0 ? `?retry=${scriptAttempt}` : ""}`
+              : `https://checkout.razorpay.com/v1/checkout.js${scriptAttempt > 0 ? `?retry=${scriptAttempt}` : ""}`
+          }
           strategy="afterInteractive"
           onReady={() => {
             setScriptError(false);
@@ -239,7 +281,7 @@ export function PayBody({ companyCode, token, initial }: { companyCode: string; 
       <div className="rounded-lg border border-slate-200 bg-white p-5 text-center">
         <p className="text-sm text-slate-600">Paying {state.storeName}</p>
         <p className="mt-1 text-3xl font-semibold">{money(state.amount, state.currency)}</p>
-        {"mock" in state.clientConfig || !state.clientConfig.prefill?.name ? null : (
+        {"mock" in state.clientConfig || state.clientConfig.provider !== "razorpay" || !state.clientConfig.prefill?.name ? null : (
           <p className="mt-2 text-xs text-slate-500">Order for {state.clientConfig.prefill.name}</p>
         )}
       </div>

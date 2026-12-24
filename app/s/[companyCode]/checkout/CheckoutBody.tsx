@@ -17,7 +17,10 @@ type ClientConfig =
       amount: number;
       currency: string;
       prefill?: { name?: string; contact?: string; email?: string };
-    };
+    }
+  | { provider: "cashfree"; mode: "sandbox" | "production"; paymentSessionId: string; orderId: string };
+
+type CashfreeResult = { error?: { message?: string }; paymentDetails?: unknown; redirect?: boolean } | undefined;
 
 type RazorpayResponse = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
 
@@ -43,7 +46,26 @@ declare global {
       handler: (response: RazorpayResponse) => void;
       modal?: { ondismiss?: () => void };
     }) => RazorpayInstance;
+    Cashfree?: (options: { mode: "sandbox" | "production" }) => {
+      checkout: (options: { paymentSessionId: string; redirectTarget: "_modal" }) => Promise<CashfreeResult>;
+    };
   }
+}
+
+const CASHFREE_SDK_URL = "https://sdk.cashfree.com/js/v3/cashfree.js";
+
+/** The Cashfree script is only fetched once we know this store uses Cashfree (the choice arrives with
+ * the checkout response), so Razorpay-only and card-free stores never load it. */
+function loadCashfreeSdk(): Promise<boolean> {
+  if (window.Cashfree) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const el = document.createElement("script");
+    el.src = CASHFREE_SDK_URL;
+    el.async = true;
+    el.onload = () => resolve(Boolean(window.Cashfree));
+    el.onerror = () => resolve(false);
+    document.head.appendChild(el);
+  });
 }
 
 function todayYmd(): string {
@@ -71,6 +93,7 @@ export function CheckoutBody({
   accent,
   currency,
   codEnabled,
+  onlineAvailable = true,
   codMaxOrderValue,
   codExtraFee,
   requiresPincode,
@@ -82,6 +105,8 @@ export function CheckoutBody({
   accent: string;
   currency: string;
   codEnabled: boolean;
+  /** False until the store can take online payments. Undefined (older server) counts as true. */
+  onlineAvailable?: boolean;
   codMaxOrderValue?: number;
   codExtraFee: number;
   requiresPincode: boolean;
@@ -96,7 +121,7 @@ export function CheckoutBody({
   const [pincode, setPincode] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("online");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(onlineAvailable ? "online" : "cod");
   const [stage, setStage] = useState<Stage>(
     paymentCancelled ? { kind: "error", message: "Payment was not completed. You can try again." } : { kind: "form" }
   );
@@ -155,10 +180,15 @@ export function CheckoutBody({
   // before the shopper fills in the rest of the form.
   const codOverCap = codEnabled && codMaxOrderValue != null && totalAmount > codMaxOrderValue;
   const codAvailable = codEnabled && !codOverCap;
+  // Online payment not ready for this store: cash on delivery is the only way to pay. Never fall
+  // back to "online" here, the server would refuse it.
+  const codOnly = !onlineAvailable;
+  const noPaymentWay = codOnly && !codAvailable;
+  const method: PaymentMethod = codOnly ? "cod" : codAvailable ? paymentMethod : "online";
 
   const pincodeValid = !requiresPincode || /^\d{6}$/.test(pincode.trim());
   const canSubmit =
-    name.trim().length > 0 && phone.trim().length >= 10 && address.trim().length > 0 && pincodeValid && items.length > 0;
+    name.trim().length > 0 && phone.trim().length >= 10 && address.trim().length > 0 && pincodeValid && items.length > 0 && !noPaymentWay;
 
   // Razorpay's window reports back through `handler` (payment done) or `ondismiss` (closed without
   // paying). The result it hands us is only passed on — the server checks Razorpay's signature AND
@@ -196,6 +226,28 @@ export function CheckoutBody({
     // Back to the form (cart untouched) behind the window; processing shows again once it is paid.
     setStage({ kind: "form" });
     rzp.open();
+  }
+  // Cashfree has no result we can verify in the browser: when its window closes without an error we
+  // ask the server (empty body), and the server checks with Cashfree itself.
+  async function openCashfreeCheckout(checkoutId: string, orderStatusToken: string, config: Extract<ClientConfig, { provider: "cashfree" }>) {
+    if (!(await loadCashfreeSdk()) || !window.Cashfree) {
+      setStage({ kind: "error", message: "Payment could not load — please refresh and try again" });
+      return;
+    }
+    setStage({ kind: "form" });
+    try {
+      const result = await window.Cashfree({ mode: config.mode }).checkout({
+        paymentSessionId: config.paymentSessionId,
+        redirectTarget: "_modal",
+      });
+      if (result?.error) {
+        setStage({ kind: "error", message: "Payment was not completed. You can try again." });
+        return;
+      }
+      await finalizeCheckout(checkoutId, orderStatusToken);
+    } catch {
+      setStage({ kind: "error", message: "Your payment did not go through. You can try again." });
+    }
   }
   async function finalizeCheckout(checkoutId: string, orderStatusToken: string, razorpayResult?: RazorpayResponse) {
     setStage({ kind: "processing" });
@@ -242,7 +294,7 @@ export function CheckoutBody({
             deliveryInstructions: deliveryInstructions.trim() || undefined,
           },
           lines: items.map((i) => ({ slug: i.slug, quantity: i.quantity, variantId: i.variantId })),
-          paymentMethod: codAvailable ? paymentMethod : "online",
+          paymentMethod: method,
         }),
       });
       const json = await res.json();
@@ -272,6 +324,8 @@ export function CheckoutBody({
       }
       if ("mock" in clientConfig) {
         await finalizeCheckout(checkoutId, orderStatusToken);
+      } else if (clientConfig.provider === "cashfree") {
+        await openCashfreeCheckout(checkoutId, orderStatusToken, clientConfig);
       } else {
         openRazorpayCheckout(checkoutId, orderStatusToken, clientConfig);
       }
@@ -312,7 +366,7 @@ export function CheckoutBody({
     );
   }
 
-  const showCodFee = paymentMethod === "cod" && codAvailable && codExtraFee > 0;
+  const showCodFee = method === "cod" && codAvailable && codExtraFee > 0;
   const deliveryKnown = requiresPincode && deliveryEstimate != null;
   const formTotal = totalAmount + (showCodFee ? codExtraFee : 0) + (deliveryKnown ? deliveryEstimate! : 0);
 
@@ -440,7 +494,28 @@ export function CheckoutBody({
               </Field>
             </div>
 
-            {codEnabled ? (
+            {codOnly ? (
+              <div className="space-y-2 rounded-lg border border-sf-line bg-sf-surface p-4">
+                <span className="text-xs font-medium text-sf-ink-soft">Payment method</span>
+                {noPaymentWay ? (
+                  <p className="text-sm text-sf-ink" role="alert">
+                    {codEnabled && codMaxOrderValue != null
+                      ? `This order is above the Pay on Delivery limit of ${formatPrice(codMaxOrderValue, currency)}, and this store cannot take online payments yet. Please remove some items or contact the store.`
+                      : "This store cannot take orders right now. Please contact the store."}
+                  </p>
+                ) : (
+                  <div
+                    aria-label="Payment method: Pay on Delivery"
+                    className="flex min-h-11 items-center rounded-md border px-3 py-2.5 text-sm font-medium"
+                    role="group"
+                    style={{ borderColor: accent, color: accent, backgroundColor: `color-mix(in srgb, ${accent} 8%, transparent)` }}
+                  >
+                    Pay on Delivery
+                  </div>
+                )}
+                <p className="text-xs text-sf-ink-soft">Online payment is not available for this store yet.</p>
+              </div>
+            ) : codEnabled ? (
               <div className="space-y-2 rounded-lg border border-sf-line bg-sf-surface p-4">
                 <span className="text-xs font-medium text-sf-ink-soft">Payment method</span>
                 <div className="grid grid-cols-2 gap-2">
@@ -487,7 +562,7 @@ export function CheckoutBody({
               style={{ backgroundColor: accent }}
               type="submit"
             >
-              {stage.kind === "processing" ? "Please wait…" : paymentMethod === "cod" && codAvailable ? "Place order" : "Continue to payment"}
+              {stage.kind === "processing" ? "Please wait…" : method === "cod" ? "Place order" : "Continue to payment"}
             </button>
           </form>
         </div>

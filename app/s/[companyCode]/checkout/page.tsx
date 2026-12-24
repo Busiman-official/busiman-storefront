@@ -27,6 +27,7 @@ export default async function CheckoutPage({
       <CheckoutBody
         accent={site.siteDetails.accentColor || "#2563EB"}
         codEnabled={Boolean(site.siteDetails.codEnabled)}
+        onlineAvailable={site.onlinePaymentsAvailable !== false}
         codExtraFee={site.siteDetails.codExtraFee ?? 0}
         codMaxOrderValue={site.siteDetails.codMaxOrderValue}
         companyCode={companyCode}

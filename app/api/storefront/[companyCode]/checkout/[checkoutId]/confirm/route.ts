@@ -13,7 +13,9 @@ export async function POST(
   const { companyCode, checkoutId } = await params;
   // Razorpay's signed result (optional) is forwarded as-is; the server verifies it. Only these
   // three string fields are passed on, nothing else the browser sends.
-  const incoming = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  // Cashfree sends an empty body (the server asks Cashfree itself); a missing or invalid body is `{}`.
+  const parsed: unknown = await req.json().catch(() => ({}));
+  const incoming = (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>;
   const body: Record<string, string> = {};
   for (const key of ["razorpay_payment_id", "razorpay_order_id", "razorpay_signature"]) {
     if (typeof incoming[key] === "string") body[key] = incoming[key] as string;

@@ -24,6 +24,7 @@ export function AdminCheckoutView({
           <CheckoutBody
             accent={siteDetails.accentColor || "#2563EB"}
             codEnabled={Boolean(siteDetails.codEnabled)}
+            onlineAvailable={site.onlinePaymentsAvailable !== false}
             codExtraFee={siteDetails.codExtraFee ?? 0}
             codMaxOrderValue={siteDetails.codMaxOrderValue}
             companyCode={companyCode}
