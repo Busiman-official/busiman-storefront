@@ -186,7 +186,8 @@ export function CheckoutBody({
   const noPaymentWay = codOnly && !codAvailable;
   const method: PaymentMethod = codOnly ? "cod" : codAvailable ? paymentMethod : "online";
 
-  const pincodeValid = !requiresPincode || /^\d{6}$/.test(pincode.trim());
+  // Always needed: the seller's courier cannot be booked without it, even when delivery is a flat charge.
+  const pincodeValid = /^\d{6}$/.test(pincode.trim());
   const canSubmit =
     name.trim().length > 0 && phone.trim().length >= 10 && address.trim().length > 0 && pincodeValid && items.length > 0 && !noPaymentWay;
 
@@ -289,7 +290,7 @@ export function CheckoutBody({
             phone: phone.trim(),
             email: email.trim() || undefined,
             address: address.trim(),
-            pincode: requiresPincode ? pincode.trim() : undefined,
+            pincode: pincode.trim(),
             deliveryDate: deliveryDate || undefined,
             deliveryInstructions: deliveryInstructions.trim() || undefined,
           },
@@ -451,26 +452,29 @@ export function CheckoutBody({
                   className={inputClass}
                   id="address"
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="House/flat, street, locality, city, pincode"
+                  placeholder="House/flat, street, locality, city"
                   required
                   rows={3}
                   value={address}
                 />
               </Field>
-              {requiresPincode ? (
-                <Field hint="Delivery charge is calculated from your pincode." htmlFor="pincode" label="Delivery pincode">
-                  <input
-                    className={inputClass}
-                    id="pincode"
-                    inputMode="numeric"
-                    maxLength={6}
-                    onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
-                    placeholder="6-digit pincode"
-                    required
-                    value={pincode}
-                  />
-                </Field>
-              ) : null}
+              <Field
+                hint={requiresPincode ? "Delivery charge is calculated from your pincode." : "So the seller can send your parcel to the right place."}
+                htmlFor="pincode"
+                label="Delivery pincode"
+              >
+                <input
+                  autoComplete="postal-code"
+                  className={inputClass}
+                  id="pincode"
+                  inputMode="numeric"
+                  maxLength={6}
+                  onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="6-digit pincode"
+                  required
+                  value={pincode}
+                />
+              </Field>
               <Field htmlFor="email" label="Email (optional)">
                 <input className={inputClass} id="email" onChange={(e) => setEmail(e.target.value)} type="email" value={email} />
               </Field>
@@ -510,7 +514,7 @@ export function CheckoutBody({
                     role="group"
                     style={{ borderColor: accent, color: accent, backgroundColor: `color-mix(in srgb, ${accent} 8%, transparent)` }}
                   >
-                    Pay on Delivery
+                    Cash on Delivery (COD)
                   </div>
                 )}
                 <p className="text-xs text-sf-ink-soft">Online payment is not available for this store yet.</p>
@@ -542,7 +546,7 @@ export function CheckoutBody({
                     }
                     type="button"
                   >
-                    Pay on Delivery
+                    Cash on Delivery (COD)
                   </button>
                 </div>
                 {codOverCap ? (
