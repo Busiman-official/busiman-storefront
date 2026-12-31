@@ -75,7 +75,7 @@ export function OrdersPanel() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-sf-ink">
-                  {new Date(o.placedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                  {new Date(o.placedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
                 </p>
                 <p className="text-xs text-sf-ink-soft">{o.paymentMethod === "cod" ? "Pay on delivery" : "Paid online"}</p>
               </div>

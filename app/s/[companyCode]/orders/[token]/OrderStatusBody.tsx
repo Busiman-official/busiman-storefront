@@ -42,7 +42,7 @@ export function OrderStatusBody({ companyCode, site, order }: { companyCode: str
               {order.failureReason ? <p className="text-xs text-sf-ink-soft">{order.failureReason}</p> : null}
             </>
           )}
-          <p className="pt-2 text-xs text-sf-ink-soft">Placed {new Date(order.createdAt).toLocaleString("en-IN")}</p>
+          <p className="pt-2 text-xs text-sf-ink-soft">Placed {new Date(order.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
         </div>
 
         {order.shipment.shippedAt ? (
