@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AddToCartButton } from "@/components/AddToCartButton";
+import { WishlistHeart } from "@/components/account/WishlistHeart";
 import type { StorefrontProduct } from "@/lib/api";
 import { ProductBadgeRibbon, ProductPriceLine } from "./shared";
 
@@ -20,13 +21,13 @@ const BADGE_LABELS: Record<string, string> = { new: "New", bestseller: "Bestsell
 
 export function ClassicCard({ item, companyCode, accent, currency }: CardProps) {
   return (
-    <div className="group cursor-pointer space-y-2 rounded-2xl border border-sf-line bg-sf-surface p-2 shadow-sm transition-shadow hover:shadow-md">
+    <div className="group relative flex flex-col">
       <Link className="block" href={`/s/${companyCode}/products/${item.slug}`}>
-        <div className="relative aspect-square overflow-hidden rounded-xl bg-sf-bg">
+        <div className="relative aspect-square overflow-hidden bg-sf-bg">
           {item.image ? (
             <Image
               alt={item.name}
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
+              className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
               fill
               sizes="(max-width: 640px) 50vw, 25vw"
               src={item.image}
@@ -34,20 +35,16 @@ export function ClassicCard({ item, companyCode, accent, currency }: CardProps) 
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-sf-ink-soft">No image</div>
           )}
-          {item.category ? (
-            <span className="absolute left-2 top-2 rounded-full bg-sf-surface/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sf-ink-soft">
-              {item.category}
-            </span>
-          ) : null}
           {item.badge ? <ProductBadgeRibbon badge={item.badge} /> : null}
           {!item.inStock ? (
-            <span className="absolute right-2 top-2 rounded-full bg-sf-surface/90 px-2 py-0.5 text-[11px] font-medium text-sf-ink-soft">
+            <span className="absolute left-2 top-2 bg-white/95 px-2 py-1 text-[11px] font-medium text-sf-ink-soft">
               {item.notAvailableOnline ? "Not available online" : "Out of stock"}
             </span>
           ) : null}
         </div>
-        <div className="mt-2 min-h-10 space-y-0.5 px-1">
-          <p className="line-clamp-2 text-sm font-medium text-sf-ink">{item.name}</p>
+        <div className="mt-3 min-h-16 space-y-1">
+          {item.category ? <p className="text-[11px] font-medium uppercase tracking-wider text-sf-ink-soft">{item.category}</p> : null}
+          <p className="line-clamp-2 text-sm font-medium leading-snug text-sf-ink">{item.name}</p>
           {item.price != null ? (
             <ProductPriceLine accent={accent} currency={currency} item={item} size="base" />
           ) : (
@@ -55,12 +52,13 @@ export function ClassicCard({ item, companyCode, accent, currency }: CardProps) 
           )}
         </div>
       </Link>
-      <div className="px-1 pb-1">
+      <WishlistHeart className="absolute right-2 top-2" name={item.name} slug={item.slug} />
+      <div className="mt-3">
         {item.price != null ? (
           <AddToCartButton accent={accent} companyCode={companyCode} product={item} />
         ) : (
           <Link
-            className="block cursor-pointer rounded-full border border-sf-line py-2 text-center text-xs font-semibold text-sf-ink transition-colors hover:border-sf-ink-soft"
+            className="block cursor-pointer border border-sf-accent py-2.5 text-center text-xs font-semibold uppercase tracking-wider text-sf-accent-ink transition-colors hover:bg-sf-accent hover:text-sf-on-accent"
             href={`/s/${companyCode}/products/${item.slug}`}
           >
             View details
@@ -123,26 +121,27 @@ export function MinimalRow({ item, companyCode, accent, currency }: CardProps) {
 
 export function SearchCard({ item, companyCode, accent, currency, homeHref }: CardProps & { homeHref: string }) {
   return (
-    <div className="space-y-2">
+    <div className="group relative space-y-3">
       <Link className="block" href={`${homeHref}/products/${item.slug}`}>
-        <div className="relative aspect-square overflow-hidden rounded-lg border border-sf-line bg-sf-surface">
+        <div className="relative aspect-square overflow-hidden bg-sf-bg">
           {item.image ? (
-            <Image alt={item.name} className="object-cover" fill sizes="(max-width: 640px) 50vw, 33vw" src={item.image} />
+            <Image alt={item.name} className="object-cover transition-transform duration-500 group-hover:scale-[1.04]" fill sizes="(max-width: 640px) 50vw, 33vw" src={item.image} />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-sf-ink-soft">No image</div>
           )}
           {item.badge ? <ProductBadgeRibbon badge={item.badge} /> : null}
           {!item.inStock ? (
-            <span className="absolute right-2 top-2 rounded-full bg-sf-surface/90 px-2 py-0.5 text-[11px] font-medium text-sf-ink-soft">
+            <span className="absolute left-2 top-2 bg-white/95 px-2 py-1 text-[11px] font-medium text-sf-ink-soft">
               {item.notAvailableOnline ? "Not available online" : "Out of stock"}
             </span>
           ) : null}
         </div>
-        <div className="mt-2 space-y-0.5">
-          <p className="text-sm font-medium text-sf-ink">{item.name}</p>
+        <div className="mt-3 space-y-1">
+          <p className="line-clamp-2 text-sm font-medium leading-snug text-sf-ink">{item.name}</p>
           <ProductPriceLine accent={accent} currency={currency} item={item} />
         </div>
       </Link>
+      <WishlistHeart className="absolute right-2 top-2" name={item.name} slug={item.slug} />
       {item.price != null ? <AddToCartButton accent={accent} companyCode={companyCode} product={item} /> : null}
     </div>
   );

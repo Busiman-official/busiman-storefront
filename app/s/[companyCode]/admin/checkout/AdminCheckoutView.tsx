@@ -29,7 +29,6 @@ export function AdminCheckoutView({
             codMaxOrderValue={siteDetails.codMaxOrderValue}
             companyCode={companyCode}
             currency={siteDetails.currency}
-            requiresPincode={siteDetails.deliveryMode === "banded"}
           />
         </>
       )}

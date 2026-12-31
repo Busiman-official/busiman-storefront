@@ -5,13 +5,17 @@ import Link from "next/link";
 import { useCart } from "./CartProvider";
 import type { StorefrontProduct } from "@/lib/api";
 
-export function AddToCartButton({ product, accent, companyCode }: { product: StorefrontProduct; accent: string; companyCode: string }) {
+// Outlined in the store's brand colour (it comes from the page's `.sf-theme` wrapper) and filled on hover.
+const BUTTON =
+  "flex w-full items-center justify-center gap-2 border border-sf-accent bg-white py-2.5 text-xs font-semibold uppercase tracking-wider text-sf-accent-ink transition-colors hover:bg-sf-accent hover:text-sf-on-accent";
+
+export function AddToCartButton({ product, companyCode }: { product: StorefrontProduct; /** Kept so callers need no change; the colour now comes from the page theme. */ accent?: string; companyCode: string }) {
   const { addItem } = useCart();
   const [added, setAdded] = useState(false);
 
   if (!product.inStock) {
     return (
-      <button className="w-full cursor-not-allowed rounded-full bg-sf-line py-2 text-xs font-semibold text-sf-ink-soft" disabled type="button">
+      <button className="w-full cursor-not-allowed border border-sf-line bg-sf-bg py-2.5 text-xs font-semibold uppercase tracking-wider text-sf-ink-soft" disabled type="button">
         {product.notAvailableOnline ? "Not available online" : "Out of stock"}
       </button>
     );
@@ -24,11 +28,7 @@ export function AddToCartButton({ product, accent, companyCode }: { product: Sto
   // variant picker instead, same as every real multi-variant storefront does for a catalog card.
   if (product.isFromPrice) {
     return (
-      <Link
-        className="flex w-full items-center justify-center rounded-full py-2 text-xs font-semibold text-white transition-[filter] duration-200 hover:brightness-110 active:brightness-95"
-        href={`/s/${companyCode}/products/${product.slug}`}
-        style={{ backgroundColor: accent }}
-      >
+      <Link className={`${BUTTON} cursor-pointer`} href={`/s/${companyCode}/products/${product.slug}`}>
         Select options
       </Link>
     );
@@ -36,13 +36,12 @@ export function AddToCartButton({ product, accent, companyCode }: { product: Sto
 
   return (
     <button
-      className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold text-white transition-[filter,opacity] duration-200 hover:brightness-110 active:brightness-95"
+      className={`${BUTTON} cursor-pointer`}
       onClick={() => {
         addItem({ slug: product.slug, name: product.name, price: product.price, image: product.image });
         setAdded(true);
         setTimeout(() => setAdded(false), 1200);
       }}
-      style={{ backgroundColor: accent, opacity: added ? 0.85 : 1 }}
       type="button"
     >
       {added ? (
@@ -50,10 +49,9 @@ export function AddToCartButton({ product, accent, companyCode }: { product: Sto
           <path d="M20 6 9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       ) : (
-        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="14">
-          <path d="M3 3h2l2.4 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21 7H6" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="9" cy="20" r="1.4" />
-          <circle cx="17" cy="20" r="1.4" />
+        <svg aria-hidden="true" fill="none" height="15" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" viewBox="0 0 24 24" width="15">
+          <path d="M5.5 8h13l-1 11.5h-11L5.5 8Z" />
+          <path d="M9 8V6.5a3 3 0 0 1 6 0V8" />
         </svg>
       )}
       {added ? "Added" : "Add to cart"}

@@ -72,6 +72,8 @@ export function ProductGallery({ media, alt }: { media: StorefrontMediaItem[]; a
   // thumbnail-on-hover: a tap opens the photo full screen instead.
   const [canHover, setCanHover] = useState(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Where a finger first touched the photo, to tell a sideways swipe from a tap or a scroll.
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const hasMedia = media.length > 0;
   const activeItem = media[active];
@@ -102,7 +104,22 @@ export function ProductGallery({ media, alt }: { media: StorefrontMediaItem[]; a
     <div className="flex flex-col gap-2 lg:flex-row-reverse lg:items-start">
       {/* The wrapper is not clipped, so the zoom pane can extend to the right, over the details. */}
       <div className="relative min-w-0 flex-1">
-        <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-sf-line bg-sf-surface">
+        <div
+          className="relative aspect-square w-full overflow-hidden border border-sf-line bg-sf-surface"
+          onTouchEnd={(e) => {
+            const start = touchStart.current;
+            touchStart.current = null;
+            if (!start || media.length < 2) return;
+            const dx = e.changedTouches[0].clientX - start.x;
+            const dy = e.changedTouches[0].clientY - start.y;
+            // Only a clear sideways swipe changes the photo; a tap still opens it full screen.
+            if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+            setActive((i) => Math.min(media.length - 1, Math.max(0, i + (dx < 0 ? 1 : -1))));
+          }}
+          onTouchStart={(e) => {
+            touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          }}
+        >
           {!hasMedia ? (
             <div className="flex h-full w-full items-center justify-center text-sm text-sf-ink-soft">No image</div>
           ) : activeItem.type === "video" ? (
@@ -155,11 +172,16 @@ export function ProductGallery({ media, alt }: { media: StorefrontMediaItem[]; a
               />
             </>
           )}
+          {media.length > 1 ? (
+            <span aria-hidden="true" className="sf-price pointer-events-none absolute bottom-3 right-3 z-20 bg-white/90 px-2.5 py-1 text-[11px] font-medium text-sf-ink lg:hidden">
+              {active + 1} / {media.length}
+            </span>
+          ) : null}
         </div>
         {zoom && activeItem.type === "image" ? (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-full top-0 z-30 ml-4 hidden overflow-hidden rounded-lg border border-sf-line bg-white shadow-xl lg:block"
+            className="pointer-events-none absolute left-full top-0 z-30 ml-4 hidden overflow-hidden border border-sf-line bg-white shadow-xl lg:block"
             style={{
               width: zoom.lw * ZOOM,
               height: zoom.lh * ZOOM,
@@ -172,12 +194,12 @@ export function ProductGallery({ media, alt }: { media: StorefrontMediaItem[]; a
         ) : null}
       </div>
       {media.length > 1 ? (
-        <div className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
+        <div className="sf-no-scrollbar flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
           {media.map((item, i) => (
             <button
               aria-label={item.type === "video" ? `Show video ${i + 1}` : `Show photo ${i + 1}`}
               aria-pressed={active === i}
-              className="relative h-16 w-16 flex-none cursor-pointer overflow-hidden rounded-md border bg-sf-surface"
+              className="relative h-16 w-16 flex-none cursor-pointer overflow-hidden border bg-sf-surface transition-colors lg:h-[4.5rem] lg:w-[4.5rem]"
               key={item.url}
               onClick={() => {
                 setPicked(true);
@@ -194,7 +216,7 @@ export function ProductGallery({ media, alt }: { media: StorefrontMediaItem[]; a
               onMouseLeave={() => {
                 if (hoverTimer.current) clearTimeout(hoverTimer.current);
               }}
-              style={{ borderColor: active === i ? "#1a1c1e" : "var(--sf-line)" }}
+              style={{ borderColor: active === i ? "var(--sf-ink)" : "var(--sf-line)", boxShadow: active === i ? "0 0 0 1px var(--sf-ink)" : undefined }}
               type="button"
             >
               {item.type === "video" ? (

@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { fetchCatalog, fetchCategories, fetchStorefrontAdminDraft, type CatalogSort } from "@/lib/api";
+import { fetchCatalog, fetchCategories, fetchCategoryImages, fetchStorefrontAdminDraft, type CatalogSort } from "@/lib/api";
 import { requireAdminAuth } from "@/lib/adminAuth";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminDashboard } from "./AdminDashboard";
+import { VALID_SORTS } from "@/lib/search-filters";
 
 export const metadata: Metadata = {
   title: "Admin",
   // Never indexed, and never followed from — this is a login gate, not storefront content.
   robots: { index: false, follow: false },
 };
-
-const VALID_SORTS: CatalogSort[] = ["name", "price_asc", "price_desc"];
 
 export default async function StorefrontAdminPage({
   params,
@@ -31,9 +30,11 @@ export default async function StorefrontAdminPage({
 
   const { site, token } = auth;
   const draft = await fetchStorefrontAdminDraft(companyCode, token);
-  const [catalog, categories] = await Promise.all([
+  // Always fetched here: the merchant can switch the rail on from the editor without reloading.
+  const [catalog, categories, categoryImages] = await Promise.all([
     fetchCatalog(companyCode, page, { category, sort }),
     fetchCategories(companyCode),
+    fetchCategoryImages(companyCode),
   ]);
 
   return (
@@ -42,6 +43,7 @@ export default async function StorefrontAdminPage({
       activeSort={sort}
       catalog={catalog}
       categories={categories}
+      categoryImages={categoryImages}
       companyCode={companyCode}
       initialHasDraft={draft?.hasDraft ?? false}
       site={{ ...site, siteDetails: draft?.siteDetails ?? site.siteDetails, templateId: draft?.templateId ?? site.templateId }}

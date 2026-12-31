@@ -32,7 +32,6 @@ export default async function CheckoutPage({
         codMaxOrderValue={site.siteDetails.codMaxOrderValue}
         companyCode={companyCode}
         currency={site.siteDetails.currency}
-        requiresPincode={site.siteDetails.deliveryMode === "banded"}
         storeName={site.siteDetails.storeName}
         paymentCancelled={payment === "cancelled"}
       />

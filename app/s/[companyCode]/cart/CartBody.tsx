@@ -98,7 +98,7 @@ export function CartBody({ companyCode, accent, currency }: { companyCode: strin
                   {item.image ? <Image alt={item.name} className="object-cover" fill sizes="64px" src={item.image} /> : null}
                 </Link>
                 <div className="min-w-0 flex-1 space-y-1">
-                  <Link className="truncate text-sm font-medium text-sf-ink hover:underline" href={`/s/${companyCode}/products/${item.slug}`}>
+                  <Link className="line-clamp-2 break-words text-sm font-medium text-sf-ink hover:underline" href={`/s/${companyCode}/products/${item.slug}`}>
                     {item.name}
                   </Link>
                   {item.variantName ? <p className="truncate text-xs text-sf-ink-soft">{item.variantName}</p> : null}
@@ -163,7 +163,7 @@ export function CartBody({ companyCode, accent, currency }: { companyCode: strin
             </>
           ) : (
             <Link
-              className="block w-full rounded-md py-3 text-center text-sm font-semibold text-white"
+              className="block w-full rounded-md py-3 text-center text-sm font-semibold text-sf-on-accent"
               href={`/s/${companyCode}/checkout`}
               style={{ backgroundColor: accent }}
             >

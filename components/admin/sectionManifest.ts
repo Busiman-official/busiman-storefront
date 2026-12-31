@@ -84,7 +84,6 @@ export const CLASSIC_HOME_SECTIONS: SectionManifestEntry[] = [
       { key: "heroCtaUrl", label: "Button link", placeholder: "#catalog" },
     ],
   },
-  { key: "trustStrip", label: "Trust strip", domId: "section-trust-strip", toggleField: "trustStripEnabled" },
   {
     key: "categoryRail",
     label: "Category rail",
@@ -119,9 +118,17 @@ export function sectionsForHome(templateId: "classic" | "modern" | "minimal"): S
   return templateId === "classic" ? CLASSIC_HOME_SECTIONS : GENERIC_HOME_SECTIONS;
 }
 
-/** Whether a section is currently "on" — undefined always means on (see each field's own model
- * comment), matching every toggle's established convention. */
+/** Switches that start OFF: the section stays hidden until a merchant turns it on. */
+const STARTS_OFF: SectionToggleField[] = ["categoryRailEnabled"];
+
+/** Whether one switch is on. For most switches an unset value means on (the field only exists once a
+ * merchant has turned it off); for the ones in STARTS_OFF an unset value means off. */
+export function isToggleOn(field: SectionToggleField, siteDetails: StorefrontSiteDetails): boolean {
+  return STARTS_OFF.includes(field) ? siteDetails[field] === true : siteDetails[field] !== false;
+}
+
+/** Whether a section is currently shown. */
 export function isSectionVisible(entry: SectionManifestEntry, siteDetails: StorefrontSiteDetails): boolean {
   if (!entry.toggleField) return true;
-  return siteDetails[entry.toggleField] !== false;
+  return isToggleOn(entry.toggleField, siteDetails);
 }

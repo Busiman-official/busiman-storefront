@@ -2,12 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { CatalogSort } from "@/lib/api";
-
-const SORT_LABELS: Record<CatalogSort, string> = {
-  name: "Name",
-  price_asc: "Price: low to high",
-  price_desc: "Price: high to low",
-};
+import { SORT_LABELS } from "@/lib/search-filters";
 
 export function CatalogFilterBar({
   basePath,

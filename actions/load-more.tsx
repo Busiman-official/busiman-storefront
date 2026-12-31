@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { fetchCatalog, fetchSearch, fetchSiteConfig, type CatalogSort, type StorefrontProduct } from "@/lib/api";
 import { ClassicCard, MinimalRow, ModernCard, SearchCard } from "@/components/templates/cards";
+import { parseSort } from "@/lib/search-filters";
 
 /**
  * Server actions behind the storefront's infinite scroll. Each returns the NEXT page of products
@@ -14,7 +15,6 @@ export interface LoadMoreResult {
   hasMore: boolean;
 }
 
-const VALID_SORTS: CatalogSort[] = ["name", "price_asc", "price_desc"];
 const MAX_PAGE = 500;
 
 function cleanPage(page: number): number {
@@ -23,7 +23,7 @@ function cleanPage(page: number): number {
 }
 
 function cleanSort(sort: string | undefined): CatalogSort | undefined {
-  return VALID_SORTS.includes(sort as CatalogSort) ? (sort as CatalogSort) : undefined;
+  return parseSort(sort);
 }
 
 export interface CatalogLoadArgs {
@@ -60,6 +60,8 @@ export interface SearchLoadArgs {
   inStockOnly?: boolean;
   minPrice?: number;
   maxPrice?: number;
+  minRating?: number;
+  minDiscount?: number;
 }
 
 export async function loadMoreSearch(args: SearchLoadArgs, page: number): Promise<LoadMoreResult> {
@@ -73,6 +75,8 @@ export async function loadMoreSearch(args: SearchLoadArgs, page: number): Promis
       inStockOnly: args.inStockOnly,
       minPrice: args.minPrice,
       maxPrice: args.maxPrice,
+      minRating: args.minRating,
+      minDiscount: args.minDiscount,
     }),
   ]);
   if (!site) return { nodes: null, hasMore: false };

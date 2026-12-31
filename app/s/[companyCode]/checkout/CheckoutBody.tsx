@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import Script from "next/script";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAccount } from "@/components/account/AccountProvider";
 import { useCart } from "@/components/CartProvider";
 import { formatPrice } from "@/components/templates/shared";
 
@@ -96,7 +97,6 @@ export function CheckoutBody({
   onlineAvailable = true,
   codMaxOrderValue,
   codExtraFee,
-  requiresPincode,
   storeName,
   paymentCancelled,
 }: {
@@ -109,10 +109,10 @@ export function CheckoutBody({
   onlineAvailable?: boolean;
   codMaxOrderValue?: number;
   codExtraFee: number;
-  requiresPincode: boolean;
   storeName?: string;
 }) {
   const { items, totalAmount, clear } = useCart();
+  const { status: accountStatus, shopper, openLogin } = useAccount();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -131,6 +131,31 @@ export function CheckoutBody({
 
   const minDeliveryDate = useMemo(() => todayYmd(), []);
 
+  // Start with what we already know: a signed-in shopper's saved address (or their name, mobile and
+  // email), otherwise the pincode they gave in the header. Runs once, and never over what they typed.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || accountStatus === "loading") return;
+    prefilled.current = true;
+    const first = shopper?.addresses[0];
+    if (first) {
+      setName(first.name);
+      setPhone(first.phone);
+      setAddress(first.address);
+      setPincode(first.pincode);
+    } else {
+      if (shopper?.name) setName(shopper.name);
+      if (shopper?.phone) setPhone(shopper.phone);
+      try {
+        const remembered = localStorage.getItem(`sf_pincode_${companyCode}`);
+        if (remembered && /^\d{6}$/.test(remembered)) setPincode(remembered);
+      } catch {
+        /* private mode: the shopper types it */
+      }
+    }
+    if (shopper?.email) setEmail(shopper.email);
+  }, [accountStatus, shopper, companyCode]);
+
   // Back button from the payment page can restore this page from the browser's cache while it still
   // says "Please wait". Put the form back so the shopper can continue.
   useEffect(() => {
@@ -143,8 +168,9 @@ export function CheckoutBody({
 
   // Live delivery-charge preview — fires as soon as a valid 6-digit pincode is typed, debounced so
   // it doesn't fire on every keystroke. Read-only lookup, no checkout record created.
+  // Runs for every store, not only distance-priced ones: with a courier connected the server answers with the real
+  // courier rate, otherwise with the store's flat or distance charge, so the shopper always sees the delivery amount here.
   useEffect(() => {
-    if (!requiresPincode) return;
     const trimmed = pincode.trim();
     if (!/^\d{6}$/.test(trimmed)) {
       setDeliveryEstimate(null);
@@ -173,7 +199,7 @@ export function CheckoutBody({
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pincode, requiresPincode, companyCode, totalAmount, items.map((i) => `${i.slug}:${i.variantId ?? ""}:${i.quantity}`).join(",")]);
+  }, [pincode, companyCode, totalAmount, items.map((i) => `${i.slug}:${i.variantId ?? ""}:${i.quantity}`).join(",")]);
 
   // A rough, client-side-only eligibility check (the real gate is server-side, re-checked against
   // the final amount including delivery) — just enough to decide whether COD is worth offering
@@ -356,7 +382,7 @@ export function CheckoutBody({
             : `Your orders ${stage.orderNumbers.join(", ")} have been placed.`}
         </p>
         <div className="space-y-2">
-          <Link className="block rounded-md px-4 py-2 text-sm font-semibold text-white" href={`/s/${companyCode}`} style={{ backgroundColor: accent }}>
+          <Link className="block rounded-md px-4 py-2 text-sm font-semibold text-sf-on-accent" href={`/s/${companyCode}`} style={{ backgroundColor: accent }}>
             Continue shopping
           </Link>
           <Link className="block text-sm font-medium underline" href={`/s/${companyCode}/orders/${stage.orderStatusToken}`}>
@@ -368,7 +394,7 @@ export function CheckoutBody({
   }
 
   const showCodFee = method === "cod" && codAvailable && codExtraFee > 0;
-  const deliveryKnown = requiresPincode && deliveryEstimate != null;
+  const deliveryKnown = deliveryEstimate != null;
   const formTotal = totalAmount + (showCodFee ? codExtraFee : 0) + (deliveryKnown ? deliveryEstimate! : 0);
 
   const summary = (
@@ -396,15 +422,13 @@ export function CheckoutBody({
         <div className="flex items-center justify-between text-sf-ink-soft">
           <span>Delivery</span>
           <span className="sf-price">
-            {requiresPincode
-              ? deliveryKnown
-                ? deliveryEstimate! > 0
-                  ? formatPrice(deliveryEstimate!, currency)
-                  : "Free"
-                : estimatingDelivery
-                  ? "Calculating…"
-                  : "Enter your pincode"
-              : "Calculated next step"}
+            {deliveryKnown
+              ? deliveryEstimate! > 0
+                ? formatPrice(deliveryEstimate!, currency)
+                : "Free"
+              : estimatingDelivery
+                ? "Calculating…"
+                : "Enter your pincode"}
           </span>
         </div>
         {showCodFee ? (
@@ -422,11 +446,11 @@ export function CheckoutBody({
   );
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8" id="section-page-content">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8" id="section-page-content">
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
       <h1 className="font-heading text-lg font-semibold text-sf-ink">Checkout</h1>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_340px] lg:items-start">
+      <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px] lg:items-start">
         <div className="space-y-6 lg:order-1">
           {stage.kind === "error" ? (
             <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{stage.message}</p>
@@ -441,6 +465,39 @@ export function CheckoutBody({
           >
             <div className="space-y-4 rounded-lg border border-sf-line bg-sf-surface p-4">
               <h2 className="font-heading text-sm font-semibold text-sf-ink">Contact & delivery</h2>
+              {shopper && shopper.addresses.length > 0 ? (
+                <div aria-label="Saved addresses" className="flex flex-wrap items-center gap-2" role="group">
+                  <span className="text-xs text-sf-ink-soft">Use a saved address:</span>
+                  {shopper.addresses.map((a) => (
+                    <button
+                      className="cursor-pointer border border-sf-line px-3 py-1.5 text-xs font-medium text-sf-ink transition-colors hover:border-sf-ink"
+                      key={a.id}
+                      onClick={() => {
+                        setName(a.name);
+                        setPhone(a.phone);
+                        setAddress(a.address);
+                        setPincode(a.pincode);
+                      }}
+                      type="button"
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {accountStatus === "guest" ? (
+                <p className="text-xs text-sf-ink-soft">
+                  Have an account?{" "}
+                  <button
+                    className="cursor-pointer font-medium text-sf-ink underline underline-offset-2"
+                    onClick={() => openLogin({ reason: "Sign in to use your saved details and to track this order later." })}
+                    type="button"
+                  >
+                    Sign in
+                  </button>{" "}
+                  to fill this in and see your orders later.
+                </p>
+              ) : null}
               <Field htmlFor="name" label="Your name">
                 <input className={inputClass} id="name" onChange={(e) => setName(e.target.value)} required value={name} />
               </Field>
@@ -459,7 +516,7 @@ export function CheckoutBody({
                 />
               </Field>
               <Field
-                hint={requiresPincode ? "Delivery charge is calculated from your pincode." : "So the seller can send your parcel to the right place."}
+                hint="Delivery charge is calculated from your pincode, and the seller sends your parcel there."
                 htmlFor="pincode"
                 label="Delivery pincode"
               >
@@ -512,7 +569,7 @@ export function CheckoutBody({
                     aria-label="Payment method: Pay on Delivery"
                     className="flex min-h-11 items-center rounded-md border px-3 py-2.5 text-sm font-medium"
                     role="group"
-                    style={{ borderColor: accent, color: accent, backgroundColor: `color-mix(in srgb, ${accent} 8%, transparent)` }}
+                    style={{ borderColor: accent, color: "var(--sf-accent-ink)", backgroundColor: `color-mix(in srgb, ${accent} 8%, transparent)` }}
                   >
                     Cash on Delivery (COD)
                   </div>
@@ -528,7 +585,7 @@ export function CheckoutBody({
                     onClick={() => setPaymentMethod("online")}
                     style={
                       paymentMethod === "online"
-                        ? { borderColor: accent, color: accent, backgroundColor: `color-mix(in srgb, ${accent} 8%, transparent)` }
+                        ? { borderColor: accent, color: "var(--sf-accent-ink)", backgroundColor: `color-mix(in srgb, ${accent} 8%, transparent)` }
                         : { borderColor: "var(--sf-line)", color: "var(--sf-ink)" }
                     }
                     type="button"
@@ -541,7 +598,7 @@ export function CheckoutBody({
                     onClick={() => setPaymentMethod("cod")}
                     style={
                       paymentMethod === "cod" && codAvailable
-                        ? { borderColor: accent, color: accent, backgroundColor: `color-mix(in srgb, ${accent} 8%, transparent)` }
+                        ? { borderColor: accent, color: "var(--sf-accent-ink)", backgroundColor: `color-mix(in srgb, ${accent} 8%, transparent)` }
                         : { borderColor: "var(--sf-line)", color: "var(--sf-ink)" }
                     }
                     type="button"
@@ -561,7 +618,7 @@ export function CheckoutBody({
             <div className="lg:hidden">{summary}</div>
 
             <button
-              className="w-full cursor-pointer rounded-md py-3 text-sm font-semibold text-white transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full cursor-pointer rounded-md py-3 text-sm font-semibold text-sf-on-accent transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={!canSubmit || stage.kind === "processing"}
               style={{ backgroundColor: accent }}
               type="submit"

@@ -72,7 +72,7 @@ export function AdminLoginForm({ companyCode }: { companyCode: string }) {
       ) : null}
 
       <button
-        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-sf-ink px-5 py-3 text-sm font-medium text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-sf-accent px-5 py-3 text-sm font-medium text-sf-on-accent transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
         disabled={pin.length !== 6 || submitting}
         type="submit"
       >

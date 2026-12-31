@@ -13,6 +13,7 @@ import { ModernTemplate } from "@/components/templates/ModernTemplate";
 import { MinimalTemplate } from "@/components/templates/MinimalTemplate";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { sectionsForHome } from "@/components/admin/sectionManifest";
+import { themeVars } from "@/lib/theme";
 
 export function AdminDashboard({
   companyCode,
@@ -20,6 +21,7 @@ export function AdminDashboard({
   templateId,
   catalog,
   categories,
+  categoryImages,
   activeCategory,
   activeSort,
   initialHasDraft,
@@ -29,6 +31,7 @@ export function AdminDashboard({
   templateId: StorefrontTemplateId;
   catalog: StorefrontCatalogPage;
   categories: string[];
+  categoryImages?: Record<string, string>;
   activeCategory?: string;
   activeSort: CatalogSort;
   initialHasDraft: boolean;
@@ -45,14 +48,18 @@ export function AdminDashboard({
       sections={sectionsForHome(templateId)}
     >
       {(siteDetails) => (
-        <TemplateComponent
-          activeCategory={activeCategory}
-          activeSort={activeSort}
-          catalog={catalog}
-          categories={categories}
-          companyCode={companyCode}
-          site={{ ...site, siteDetails, templateId }}
-        />
+        // The colour follows the draft, so picking a new accent recolours the whole preview at once.
+        <div className="sf-theme contents" style={themeVars(siteDetails.accentColor)}>
+          <TemplateComponent
+            activeCategory={activeCategory}
+            activeSort={activeSort}
+            catalog={catalog}
+            categories={categories}
+            categoryImages={categoryImages}
+            companyCode={companyCode}
+            site={{ ...site, siteDetails, templateId }}
+          />
+        </div>
       )}
     </AdminShell>
   );

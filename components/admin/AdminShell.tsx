@@ -14,7 +14,7 @@ import type { StorefrontPolicies, StorefrontSiteDetails } from "@/lib/api";
 import { EditModeProvider, type DraftFieldKey, policyKeyFromField } from "./EditModeContext";
 import { AdminNavGuard } from "./AdminNavGuard";
 import { SectionSidebar } from "./SectionSidebar";
-import { GENERIC_PAGE_SECTIONS, type SectionManifestEntry } from "./sectionManifest";
+import { GENERIC_PAGE_SECTIONS, isToggleOn, type SectionManifestEntry } from "./sectionManifest";
 
 export function AdminShell({
   companyCode,
@@ -192,7 +192,7 @@ export async function toggleDraftBoolean(
   setSiteDetails: (next: StorefrontSiteDetails) => void,
   markDraft: () => void
 ): Promise<void> {
-  const nextValue = siteDetails[key] === false;
+  const nextValue = !isToggleOn(key, siteDetails);
   setSiteDetails({ ...siteDetails, [key]: nextValue });
   markDraft();
   try {

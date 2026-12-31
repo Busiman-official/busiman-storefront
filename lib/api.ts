@@ -26,6 +26,7 @@ export interface StorefrontSiteDetails {
   deliveryMode?: "flat" | "banded";
   deliveryBands?: Array<{ upToKm: number; charge: number }>;
   trustStripEnabled?: boolean;
+  /** Off unless a merchant turns it on (unlike the other section switches, which start on). */
   categoryRailEnabled?: boolean;
   announcementEnabled?: boolean;
   navbarStyle?: "classic";
@@ -70,7 +71,7 @@ export interface StorefrontSite {
   policyDefaults?: Required<StorefrontPolicies>;
 }
 
-export type CatalogSort = "name" | "price_asc" | "price_desc";
+export type CatalogSort = "name" | "price_asc" | "price_desc" | "rating" | "newest";
 
 export type StorefrontBadge = "new" | "bestseller" | "sale";
 
@@ -94,6 +95,9 @@ export interface StorefrontProduct {
   /** True only when this product has 2+ priced variants — the card should show "From ₹{price}"
    * instead of a plain "₹{price}" (price is already the cheapest variant's price). */
   isFromPrice?: boolean;
+  /** Average of the published reviews (one decimal), or null when nobody has reviewed it yet. */
+  ratingAverage?: number | null;
+  ratingCount?: number;
 }
 
 export interface StorefrontCatalogPage {
@@ -128,6 +132,22 @@ export async function fetchCategories(companyCode: string): Promise<string[]> {
   if (!res.ok) return [];
   const json = await res.json();
   return json?.data ?? [];
+}
+
+/** Picture links of the categories the store shows, under each category's lower-cased name.
+ * Empty when none has a picture, and also when the request fails: the rail then shows letters. */
+export async function fetchCategoryImages(companyCode: string): Promise<Record<string, string>> {
+  try {
+    const res = await fetch(
+      `${apiBase()}/api/v1/storefront/${encodeURIComponent(companyCode)}/category-images`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return {};
+    const json = await res.json();
+    return json?.data ?? {};
+  } catch {
+    return {};
+  }
 }
 
 export async function fetchCatalog(
@@ -178,6 +198,8 @@ export interface StorefrontProductDetail {
   slug: string;
   name: string;
   description: string | null;
+  /** The category the product is filed under, for the breadcrumb. */
+  category?: string | null;
   price: number | null;
   mrp?: number | null;
   discountPercent?: number | null;
@@ -188,6 +210,8 @@ export interface StorefrontProductDetail {
   inStock: boolean;
   notAvailableOnline?: boolean;
   maxQuantity?: number | null;
+  ratingAverage?: number | null;
+  ratingCount?: number;
   /** Every publicly-visible, active variant — one entry for a single-variant product (same values
    * as the top-level fields above, which mirror the default variant). */
   variants: StorefrontProductVariant[];
@@ -226,6 +250,10 @@ export interface SearchFilterOptions {
   inStockOnly?: boolean;
   minPrice?: number;
   maxPrice?: number;
+  /** 4 means 4 stars and up. */
+  minRating?: number;
+  /** 25 means 25% off or more. */
+  minDiscount?: number;
 }
 
 export async function fetchSearch(
@@ -241,6 +269,8 @@ export async function fetchSearch(
   if (options?.inStockOnly) params.set("inStockOnly", "true");
   if (options?.minPrice != null) params.set("minPrice", String(options.minPrice));
   if (options?.maxPrice != null) params.set("maxPrice", String(options.maxPrice));
+  if (options?.minRating != null) params.set("minRating", String(options.minRating));
+  if (options?.minDiscount != null) params.set("minDiscount", String(options.minDiscount));
 
   const res = await fetch(
     `${apiBase()}/api/v1/storefront/${encodeURIComponent(companyCode)}/search?${params.toString()}`,
@@ -249,6 +279,48 @@ export async function fetchSearch(
   if (!res.ok) return empty;
   const json = await res.json();
   return json?.data ?? empty;
+}
+
+export type ReviewSort = "newest" | "highest" | "lowest";
+
+export interface StorefrontReview {
+  id: string;
+  rating: number;
+  title: string;
+  body: string;
+  /** Already shortened, like "Ravi S." */
+  authorName: string;
+  /** True when the writer really bought this product from the store. */
+  verified: boolean;
+  createdAt: string;
+  /** The store's own answer to the review. */
+  reply: { text: string; at: string } | null;
+}
+
+export interface StorefrontReviewPage {
+  summary: { average: number; count: number; /** Index 0 is one star, index 4 is five stars. */ distribution: number[] };
+  items: StorefrontReview[];
+  page: number;
+  hasMore: boolean;
+  /** The signed-in shopper's own review of this product (only when the request carried their session). */
+  mine: StorefrontReview | null;
+}
+
+/** The first page of reviews for a product page. Null when the store has none to show or cannot be reached;
+ * the page then simply leaves the reviews out. */
+export async function fetchReviews(companyCode: string, slug: string, options?: { page?: number; sort?: ReviewSort }): Promise<StorefrontReviewPage | null> {
+  const params = new URLSearchParams({ page: String(options?.page ?? 1), sort: options?.sort ?? "newest" });
+  try {
+    const res = await fetch(
+      `${apiBase()}/api/v1/storefront/${encodeURIComponent(companyCode)}/products/${encodeURIComponent(slug)}/reviews?${params.toString()}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.data ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export interface OrderShipment {

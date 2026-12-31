@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { BagIcon, CheckIcon } from "@/components/header/icons";
 import { useCart } from "./CartProvider";
 
 export function PdpAddToCart({
@@ -48,58 +49,38 @@ export function PdpAddToCart({
   const setQuantity = (update: (q: number) => number) => setWanted(update(quantity));
   const atMax = cap != null && quantity >= cap;
   const unavailableLabel = notAvailableOnline ? "Not available online" : "Out of stock";
+  const step = "flex h-12 w-11 cursor-pointer items-center justify-center text-lg text-sf-ink transition-colors hover:bg-sf-bg disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent";
 
   return (
     <div className="space-y-3">
-      <div className="flex items-stretch gap-2">
-        <div className="flex flex-none items-center rounded-full border border-sf-line">
-          <button
-            aria-label="Decrease quantity"
-            className="flex h-10 w-8 cursor-pointer items-center justify-center text-base text-sf-ink transition-colors hover:text-sf-ink-soft disabled:cursor-not-allowed disabled:opacity-40"
-            disabled={quantity <= 1}
-            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            type="button"
-          >
+      <div className="flex items-stretch gap-3">
+        <div className="flex flex-none items-center border border-sf-line">
+          <button aria-label="Decrease quantity" className={step} disabled={quantity <= 1} onClick={() => setQuantity((q) => Math.max(1, q - 1))} type="button">
             −
           </button>
-          <span className="sf-price w-6 text-center text-sm font-semibold text-sf-ink">{quantity}</span>
-          <button
-            aria-label="Increase quantity"
-            className="flex h-10 w-8 cursor-pointer items-center justify-center text-base text-sf-ink transition-colors hover:text-sf-ink-soft disabled:cursor-not-allowed disabled:opacity-40"
-            disabled={atMax}
-            onClick={() => setQuantity((q) => q + 1)}
-            type="button"
-          >
+          <span aria-live="polite" className="sf-price w-8 text-center text-sm font-semibold text-sf-ink">
+            {quantity}
+          </span>
+          <button aria-label="Increase quantity" className={step} disabled={atMax} onClick={() => setQuantity((q) => q + 1)} type="button">
             +
           </button>
         </div>
         <button
-          className="flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 border border-sf-accent bg-white px-2 text-xs font-semibold uppercase tracking-wider text-sf-accent-ink transition-colors hover:bg-sf-accent hover:text-sf-on-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white disabled:hover:text-sf-accent-ink"
           disabled={!inStock}
           onClick={() => {
             addItem({ slug, name, price, image, variantId, variantName }, quantity);
             setAdded(true);
             setTimeout(() => setAdded(false), 1200);
           }}
-          style={{ borderColor: accent, color: accent }}
           type="button"
         >
-          {added ? (
-            <svg aria-hidden="true" className="flex-none" fill="none" height="16" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" width="16">
-              <path d="M20 6 9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          ) : (
-            <svg aria-hidden="true" className="flex-none" fill="none" height="16" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="16">
-              <path d="M3 3h2l2.4 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21 7H6" strokeLinecap="round" strokeLinejoin="round" />
-              <circle cx="9" cy="20" r="1.4" />
-              <circle cx="17" cy="20" r="1.4" />
-            </svg>
-          )}
+          {added ? <CheckIcon size={18} /> : <BagIcon size={18} />}
           <span className="truncate">{!inStock ? unavailableLabel : added ? "Added" : "Add to cart"}</span>
         </button>
       </div>
       <button
-        className="w-full cursor-pointer rounded-full py-3 text-sm font-semibold text-white transition-[filter] duration-200 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-12 w-full cursor-pointer text-xs font-semibold uppercase tracking-wider text-sf-on-accent transition-[filter] duration-200 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
         disabled={!inStock || buying}
         onClick={() => {
           buyNow({ slug, name, price, image, variantId, variantName }, quantity);
@@ -111,9 +92,7 @@ export function PdpAddToCart({
       >
         {!inStock ? unavailableLabel : buying ? "Taking you to checkout…" : "Buy now"}
       </button>
-      {inStock && atMax ? (
-        <p className="text-center text-xs text-sf-ink-soft">That is the most you can order right now.</p>
-      ) : null}
+      {inStock && atMax ? <p className="text-center text-xs text-sf-ink-soft">That is the most you can order right now.</p> : null}
     </div>
   );
 }

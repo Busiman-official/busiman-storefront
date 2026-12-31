@@ -25,6 +25,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+/** Public pages that have no copy under /admin: a shopper's own account pages are not editable
+ * store content, so the editor has nothing to show there. */
+const NO_ADMIN_MIRROR = ["/account"];
+
 export function AdminNavGuard({ companyCode }: { companyCode: string }) {
   const router = useRouter();
 
@@ -56,11 +60,16 @@ export function AdminNavGuard({ companyCode }: { companyCode: string }) {
       if (path === adminPrefix || path.startsWith(`${adminPrefix}/`)) return; // already inside admin
       if (path !== publicRoot && !path.startsWith(publicPrefix)) return; // not this store's site at all
 
+      const rest = path === publicRoot ? "" : path.slice(publicRoot.length);
+      // Pages with no admin mirror are left completely alone (this check must come BEFORE the
+      // preventDefault below), so the link works as it normally does instead of going to a dead
+      // /admin/... address. Add a path to NO_ADMIN_MIRROR whenever a public page has no mirror route.
+      if (NO_ADMIN_MIRROR.some((p) => rest === p || rest.startsWith(`${p}/`))) return;
+
       // Runs ahead of next/link's own click handler (capture phase — see header comment), so this
       // has to stop the event from ever reaching it, not just prevent the browser's own navigation.
       e.preventDefault();
       e.stopPropagation();
-      const rest = path === publicRoot ? "" : path.slice(publicRoot.length);
       router.push(`${adminPrefix}${rest}${url.search}${url.hash}`);
     }
 

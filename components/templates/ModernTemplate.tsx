@@ -25,7 +25,7 @@ export function ModernTemplate({ companyCode, site, catalog, categories, activeC
         <div className="absolute right-4 top-4">
           <CartBadge companyCode={companyCode} currency={siteDetails.currency} />
         </div>
-        <div className="mx-auto max-w-5xl px-6 py-14 text-center text-white sm:py-20">
+        <div className="mx-auto max-w-5xl px-6 py-14 text-center text-sf-on-accent sm:py-20">
           <div className="mx-auto mb-5 flex justify-center">
             <EditableImageUrl companyCode={companyCode} value={siteDetails.logoUrl}>
               <LogoBadge accent="rgba(255,255,255,0.2)" logoUrl={siteDetails.logoUrl} size={64} storeName={siteDetails.storeName} />
@@ -34,7 +34,7 @@ export function ModernTemplate({ companyCode, site, catalog, categories, activeC
           <EditableText as="h1" className="text-2xl font-semibold sm:text-4xl" companyCode={companyCode} field="storeName" value={siteDetails.storeName} />
           <EditableText
             as="p"
-            className="mx-auto mt-3 max-w-xl text-sm text-white/90 sm:text-base"
+            className="mx-auto mt-3 max-w-xl text-sm text-sf-on-accent/90 sm:text-base"
             companyCode={companyCode}
             field="aboutText"
             multiline

@@ -3,8 +3,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { cartLineKey, clearCart, readCart, writeCart, type CartItem } from "@/lib/cart";
 
+/** The product that was just added, so the page can tell the shopper (see CartToast). `id` is new on
+ * every add, so adding the same product twice shows the message twice. */
+export interface AddedNotice {
+  id: number;
+  name: string;
+  image?: string | null;
+}
+
 interface CartContextValue {
   items: CartItem[];
+  lastAdded: AddedNotice | null;
+  dismissAdded: () => void;
   totalCount: number;
   totalAmount: number;
   addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
@@ -22,6 +32,7 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ companyCode, children }: { companyCode: string; children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [lastAdded, setLastAdded] = useState<AddedNotice | null>(null);
 
   // Cart is per-viewer browser storage, read only after mount (avoids SSR/client hydration
   // mismatch, since the server always renders an empty cart).
@@ -31,6 +42,8 @@ export function CartProvider({ companyCode, children }: { companyCode: string; c
 
   const addItem = useCallback(
     (item: Omit<CartItem, "quantity">, quantity = 1) => {
+      // Outside the updater below: an updater has to stay pure (React may run it twice).
+      setLastAdded({ id: Date.now() + Math.random(), name: item.name, image: item.image });
       setItems((prev) => {
         const key = cartLineKey(item);
         const existing = prev.find((p) => cartLineKey(p) === key);
@@ -74,14 +87,17 @@ export function CartProvider({ companyCode, children }: { companyCode: string; c
   const clear = useCallback(() => {
     clearCart(companyCode);
     setItems([]);
+    setLastAdded(null);
   }, [companyCode]);
+
+  const dismissAdded = useCallback(() => setLastAdded(null), []);
 
   const totalCount = useMemo(() => items.reduce((sum, i) => sum + i.quantity, 0), [items]);
   const totalAmount = useMemo(() => items.reduce((sum, i) => sum + (i.price ?? 0) * i.quantity, 0), [items]);
 
   const value = useMemo(
-    () => ({ items, totalCount, totalAmount, addItem, buyNow, updateQuantity, removeItem, clear }),
-    [items, totalCount, totalAmount, addItem, buyNow, updateQuantity, removeItem, clear]
+    () => ({ items, lastAdded, dismissAdded, totalCount, totalAmount, addItem, buyNow, updateQuantity, removeItem, clear }),
+    [items, lastAdded, dismissAdded, totalCount, totalAmount, addItem, buyNow, updateQuantity, removeItem, clear]
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

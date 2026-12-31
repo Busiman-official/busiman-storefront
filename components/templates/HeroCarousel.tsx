@@ -130,7 +130,7 @@ export function HeroCarousel({
           {showDescription && description ? <p className="text-sm text-white/90 sm:text-base">{description}</p> : null}
           {showCta ? (
             <a
-              className="inline-block cursor-pointer rounded-full px-6 py-3 text-sm font-semibold text-white transition-[filter] duration-200 hover:brightness-110"
+              className="inline-block cursor-pointer rounded-full px-6 py-3 text-sm font-semibold text-sf-on-accent transition-[filter] duration-200 hover:brightness-110"
               href={ctaUrl}
               style={{ backgroundColor: accent }}
             >

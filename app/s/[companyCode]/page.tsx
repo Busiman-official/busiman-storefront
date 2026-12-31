@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { fetchCatalog, fetchCategories, fetchSiteConfig, type CatalogSort } from "@/lib/api";
+import { fetchCatalog, fetchCategories, fetchCategoryImages, fetchSiteConfig, type CatalogSort } from "@/lib/api";
+import { isToggleOn } from "@/components/admin/sectionManifest";
 import { ClassicTemplate } from "@/components/templates/ClassicTemplate";
 import { ModernTemplate } from "@/components/templates/ModernTemplate";
 import { MinimalTemplate } from "@/components/templates/MinimalTemplate";
-
-const VALID_SORTS: CatalogSort[] = ["name", "price_asc", "price_desc"];
+import { VALID_SORTS } from "@/lib/search-filters";
 
 export async function generateMetadata({
   params,
@@ -50,12 +50,15 @@ export default async function StorefrontPage({
 
   const page = Math.max(1, Number(pageParam) || 1);
   const sort: CatalogSort = VALID_SORTS.includes(sortParam as CatalogSort) ? (sortParam as CatalogSort) : "name";
-  const [catalog, categories] = await Promise.all([
+  // The rail is off unless the merchant turned it on, so its pictures are only fetched when it shows.
+  const railOn = site.templateId === "classic" && isToggleOn("categoryRailEnabled", site.siteDetails);
+  const [catalog, categories, categoryImages] = await Promise.all([
     fetchCatalog(companyCode, page, { category, sort }),
     fetchCategories(companyCode),
+    railOn ? fetchCategoryImages(companyCode) : Promise.resolve<Record<string, string>>({}),
   ]);
 
-  const templateProps = { activeCategory: category, activeSort: sort, categories, catalog, companyCode, site };
+  const templateProps = { activeCategory: category, activeSort: sort, categories, categoryImages, catalog, companyCode, site };
 
   switch (site.templateId) {
     case "modern":

@@ -3,55 +3,15 @@ import { loadMoreCatalog } from "@/actions/load-more";
 import { CategoryRail } from "@/components/CategoryRail";
 import { InfiniteLoader } from "@/components/InfiniteLoader";
 import { EditableText } from "@/components/admin/EditableText";
+import { isToggleOn } from "@/components/admin/sectionManifest";
 import { HeroCarousel } from "./HeroCarousel";
 import { ClassicCard } from "./cards";
-import { NavbarFromSite, StoreFooter, WhatsAppFloatButton, formatPrice, type TemplateProps } from "./shared";
+import { NavbarFromSite, StoreFooter, WhatsAppFloatButton, type TemplateProps } from "./shared";
 
-function TruckIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" width="20">
-      <path d="M3 16V6a1 1 0 0 1 1-1h9v11H4a1 1 0 0 1-1-1Z" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M13 9h4l3 3.5V16h-7V9Z" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="7" cy="17.5" r="1.6" />
-      <circle cx="16.5" cy="17.5" r="1.6" />
-    </svg>
-  );
-}
-
-function ShieldIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" width="20">
-      <path d="M12 3 4.5 6v5.5c0 4.5 3.1 7.7 7.5 9.5 4.4-1.8 7.5-5 7.5-9.5V6L12 3Z" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="m9 12 2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function ChatIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" width="20">
-      <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5Z" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function PhoneIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" width="20">
-      <path
-        d="M4 5c0-1 .8-1.8 1.8-1.8h2a1 1 0 0 1 1 .8l.7 3a1 1 0 0 1-.3 1L7.8 9.5a13 13 0 0 0 6.7 6.7l1.5-1.4a1 1 0 0 1 1-.3l3 .7a1 1 0 0 1 .8 1v2c0 1-.8 1.8-1.8 1.8C10.8 20 4 13.2 4 5Z"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** Classic — a hero-led storefront with a real trust strip (built only from data the tenant has
- * actually set, never invented claims) above a straightforward square-tile product grid. The safe,
+/** Classic — a hero-led storefront above a straightforward square-tile product grid. The safe,
  * familiar default for most general retail: clothing, electronics, gifts — anything where the
  * product photo itself sells the item. */
-export function ClassicTemplate({ companyCode, site, catalog, categories, activeCategory, activeSort }: TemplateProps) {
+export function ClassicTemplate({ companyCode, site, catalog, categories, categoryImages, activeCategory, activeSort }: TemplateProps) {
   const { siteDetails } = site;
   const accent = siteDetails.accentColor || "#2563EB";
 
@@ -59,26 +19,8 @@ export function ClassicTemplate({ companyCode, site, catalog, categories, active
   if (activeCategory) nextPageParams.set("category", activeCategory);
   if (activeSort !== "name") nextPageParams.set("sort", activeSort);
 
-  const deliveryTrust = siteDetails.shippingFlatRate
-    ? siteDetails.freeShippingThreshold
-      ? `Free delivery over ${formatPrice(siteDetails.freeShippingThreshold, siteDetails.currency)}`
-      : `Delivery at ${formatPrice(siteDetails.shippingFlatRate, siteDetails.currency)}`
-    : "Free delivery on every order";
-
-  const trustItems: Array<{ icon: React.ReactNode; label: string }> = [
-    { icon: <TruckIcon />, label: deliveryTrust },
-    { icon: <ShieldIcon />, label: "Secure checkout on every order" },
-  ];
-  if (siteDetails.whatsappNumber) {
-    trustItems.push({ icon: <ChatIcon />, label: "Chat with us on WhatsApp" });
-  } else if (siteDetails.contactPhone) {
-    trustItems.push({ icon: <PhoneIcon />, label: `Call us at ${siteDetails.contactPhone}` });
-  }
-
-  // Undefined means "on" — these fields only exist once a merchant has actually toggled them off
-  // in the admin editor (see EcommerceSite.model.ts's own comment on the two flags).
-  const showTrustStrip = siteDetails.trustStripEnabled !== false;
-  const showCategoryRail = siteDetails.categoryRailEnabled !== false;
+  // Off until a merchant turns it on in the admin editor (see EcommerceSite.model.ts's comment).
+  const showCategoryRail = isToggleOn("categoryRailEnabled", siteDetails);
   const heroBg = siteDetails.heroBackgroundImage;
   // >= 1, not >= 2: a merchant building a carousel starts with exactly one slide, and that slide's
   // own text toggles (SlideDetailPanel) need to take effect immediately, not only once a second
@@ -100,9 +42,9 @@ export function ClassicTemplate({ companyCode, site, catalog, categories, active
         // here instead of competing directly with the navbar's own `z-10` sticky header — without
         // it, both are siblings in the SAME stacking context, and DOM order (hero after navbar)
         // made the hero's text paint over the sticky navbar instead of staying behind it.
-        className={`relative z-0 overflow-hidden border-b border-sf-line px-4 py-14 text-center sm:py-20 ${isCarouselHero ? "min-h-80 sm:min-h-105" : ""}`}
+        className={`relative z-0 overflow-hidden px-4 py-20 text-center sm:py-32 ${isCarouselHero ? "min-h-80 sm:min-h-105" : ""}`}
         id="section-hero"
-        style={heroBg || isCarouselHero ? undefined : { background: `color-mix(in srgb, ${accent} 7%, var(--sf-surface))` }}
+        style={heroBg || isCarouselHero ? undefined : { background: `color-mix(in srgb, ${accent} 6%, var(--sf-bg))` }}
       >
         {isCarouselHero ? (
           <HeroCarousel
@@ -138,17 +80,17 @@ export function ClassicTemplate({ companyCode, site, catalog, categories, active
             (it changes as slides rotate, so it can't be this one static block) — rendering this one
             too would duplicate it. */}
         {!isCarouselHero ? (
-          <div className={`relative z-10 mx-auto max-w-2xl space-y-5 ${heroBg ? "text-white" : ""}`}>
+          <div className={`relative z-10 mx-auto max-w-3xl space-y-6 ${heroBg ? "text-white" : ""}`}>
             <EditableText
               as="h1"
-              className={`font-heading text-3xl font-bold tracking-tight sm:text-4xl ${heroBg ? "text-white" : "text-sf-ink"}`}
+              className={`font-heading text-4xl font-semibold tracking-tight sm:text-6xl ${heroBg ? "text-white" : "text-sf-ink"}`}
               companyCode={companyCode}
               field="storeName"
               value={siteDetails.storeName}
             />
             <EditableText
               as="p"
-              className={`text-sm sm:text-base ${heroBg ? "text-white/90" : "text-sf-ink-soft"}`}
+              className={`text-base sm:text-lg ${heroBg ? "text-white/90" : "text-sf-ink-soft"}`}
               companyCode={companyCode}
               field="aboutText"
               multiline
@@ -156,7 +98,7 @@ export function ClassicTemplate({ companyCode, site, catalog, categories, active
               value={siteDetails.aboutText ?? ""}
             />
             <a
-              className="inline-block cursor-pointer rounded-full px-6 py-3 text-sm font-semibold text-white transition-[filter] duration-200 hover:brightness-110"
+              className="inline-block cursor-pointer px-10 py-4 text-xs font-semibold uppercase tracking-[0.14em] text-sf-on-accent transition-[filter] duration-200 hover:brightness-110"
               href={siteDetails.heroCtaUrl || "#catalog"}
               style={{ backgroundColor: accent }}
             >
@@ -166,29 +108,11 @@ export function ClassicTemplate({ companyCode, site, catalog, categories, active
         ) : null}
       </section>
 
-      {showTrustStrip ? (
-        <div className="border-b border-sf-line bg-sf-surface px-3 py-5 sm:px-4" id="section-trust-strip">
-          <div className={`mx-auto grid max-w-5xl gap-2 sm:gap-4 ${trustItems.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
-            {trustItems.map((item) => (
-              <div className="flex min-w-0 flex-col items-center gap-1.5 text-center sm:flex-row sm:gap-3 sm:text-left" key={item.label}>
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full sm:h-9 sm:w-9"
-                  style={{ backgroundColor: `color-mix(in srgb, ${accent} 14%, transparent)`, color: accent }}
-                >
-                  {item.icon}
-                </span>
-                <span className="text-xs font-medium leading-tight text-sf-ink sm:text-sm sm:leading-normal">{item.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      <main className="mx-auto flex-1 w-full max-w-5xl px-4 py-10 space-y-6" id="catalog">
+      <main className="mx-auto flex-1 w-full max-w-6xl px-4 py-12 space-y-10" id="catalog">
         {showCategoryRail && categories.length > 0 ? (
           <div className="space-y-3" id="section-category-rail">
-            <h2 className="font-heading text-sm font-semibold text-sf-ink">Shop by category</h2>
-            <CategoryRail categories={categories} companyCode={companyCode} />
+            <h2 className="font-heading text-xl font-semibold text-sf-ink sm:text-2xl">Shop by category</h2>
+            <CategoryRail accent={accent} categories={categories} companyCode={companyCode} images={categoryImages} />
           </div>
         ) : null}
 
@@ -197,7 +121,7 @@ export function ClassicTemplate({ companyCode, site, catalog, categories, active
             No products are listed here yet. Check back soon.
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4" id="section-products">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4" id="section-products">
             {catalog.items.map((item) => (
               <ClassicCard accent={accent} companyCode={companyCode} currency={siteDetails.currency} item={item} key={item.slug} />
             ))}

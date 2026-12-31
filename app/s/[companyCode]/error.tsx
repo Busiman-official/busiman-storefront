@@ -13,7 +13,7 @@ export default function StorefrontError({ reset }: { error: Error & { digest?: s
       <h1 className="font-heading text-lg font-semibold text-sf-ink">Something went wrong</h1>
       <p className="text-sm text-sf-ink-soft">This page couldn&apos;t load. Please try again.</p>
       <button
-        className="rounded-md border border-sf-line px-4 py-2 text-sm font-medium text-sf-ink"
+        className="h-11 cursor-pointer bg-sf-accent px-6 text-xs font-semibold uppercase tracking-wider text-sf-on-accent hover:opacity-90"
         onClick={reset}
         type="button"
       >

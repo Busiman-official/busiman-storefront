@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
-import { Rubik, Nunito_Sans } from "next/font/google";
+import { Poppins } from "next/font/google";
 import "./globals.css";
 
-// Rubik (headings) + Nunito Sans (body) — the "E-commerce Clean" pairing: a confident geometric
-// display face for prices/headlines, paired with a warm, highly-readable text face for product
-// descriptions. Chosen for this store type specifically, not a generic default.
-const rubik = Rubik({ variable: "--font-rubik", subsets: ["latin"] });
-const nunitoSans = Nunito_Sans({ variable: "--font-nunito-sans", subsets: ["latin"] });
+// Poppins for the whole storefront: a clean geometric face with real weight steps, the look of
+// premium retail sites (watches, fashion, electronics). One family keeps prices, headings and body
+// copy reading as one voice; weights do the work of hierarchy.
+const poppins = Poppins({
+  variable: "--font-poppins",
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Busiman Storefronts",
@@ -15,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html className={`${rubik.variable} ${nunitoSans.variable} h-full antialiased`} lang="en">
+    <html className={`${poppins.variable} h-full antialiased`} lang="en">
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

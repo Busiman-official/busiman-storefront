@@ -18,6 +18,8 @@ export function AdminSearchView({
   inStockOnly,
   minPrice,
   maxPrice,
+  minRating,
+  minDiscount,
 }: {
   companyCode: string;
   site: StorefrontSite;
@@ -32,6 +34,8 @@ export function AdminSearchView({
   inStockOnly: boolean;
   minPrice?: number;
   maxPrice?: number;
+  minRating?: number;
+  minDiscount?: number;
 }) {
   return (
     <AdminShell companyCode={companyCode} initialHasDraft={initialHasDraft} initialSiteDetails={initialSiteDetails}>
@@ -44,7 +48,9 @@ export function AdminSearchView({
           homeHref={`/s/${companyCode}/admin`}
           inStockOnly={inStockOnly}
           maxPrice={maxPrice}
+          minDiscount={minDiscount}
           minPrice={minPrice}
+          minRating={minRating}
           page={page}
           q={q}
           results={results}

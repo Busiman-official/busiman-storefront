@@ -25,7 +25,7 @@ export function ContactPageBody({ companyCode, site }: { companyCode: string; si
             ) : null}
             {siteDetails.whatsappNumber ? (
               <a
-                className="inline-block rounded-md px-4 py-2 text-sm font-semibold text-white"
+                className="inline-block rounded-md px-4 py-2 text-sm font-semibold text-sf-on-accent"
                 href={`https://wa.me/${siteDetails.whatsappNumber.replace(/\D/g, "")}?text=${encodeURIComponent(
                   `Hi ${siteDetails.storeName}, I'd like to know more about your products.`
                 )}`}
